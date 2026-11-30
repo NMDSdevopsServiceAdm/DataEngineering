@@ -50,6 +50,7 @@ class TestMain:
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.pl.collect_all")
+    @patch(f"{PATCH_PATH}.wUtils.null_late_train_answers")
     @patch(f"{PATCH_PATH}.wUtils.add_split_column")
     @patch(f"{PATCH_PATH}.wUtils.impute_pay_and_sickness")
     @patch(f"{PATCH_PATH}.wUtils.add_years_in_role_and_sector")
@@ -104,6 +105,7 @@ class TestMain:
         add_years_in_role_and_sector_mock: Mock,
         impute_pay_and_sickness_mock: Mock,
         add_split_column_mock: Mock,
+        null_late_train_answers_mock: Mock,
         collect_all_mock: Mock,
         sink_to_parquet_mock: Mock,
     ):
@@ -334,12 +336,17 @@ class TestMain:
             assert filter_call.args[0].meta.eq(pl.col(job.HackCols.split) == split)
         for split_lf_mock in split_lf_mocks:
             split_lf_mock.drop.assert_called_once_with(job.HackCols.split)
+        null_late_train_answers_mock.assert_called_once_with(train_lf_mock)
         predict_lf_mock.select.assert_called_once_with(
             *job.wUtils.KEY_COLUMNS, *job.wUtils.ANSWER_COLUMNS
         )
         predict_lf_mock.drop.assert_called_once_with(job.wUtils.ANSWER_COLUMNS)
         assert sink_to_parquet_mock.call_args_list == [
-            call(train_lf_mock, output_path=self.TRAIN_DESTINATION, lazy=True),
+            call(
+                null_late_train_answers_mock.return_value,
+                output_path=self.TRAIN_DESTINATION,
+                lazy=True,
+            ),
             call(
                 predict_lf_mock.select.return_value,
                 output_path=self.ANSWERS_DESTINATION,
