@@ -55,9 +55,9 @@ _THEME_CONFIG: dict = {
 }
 _TABLE_ROW_INDEX: int = 4  # blank row between the sheet description and header
 _TABLE_INSTRUCTIONS = "This sheet contains 1 table."
-_LABEL_COLUMN_WIDTHS: list[int] = [18, 18, 29]  # period, region, main service
-_JOB_ROLE_COLUMN_WIDTH: int = 36
-_VALUE_COLUMN_WIDTH: int = 36
+_LABEL_COLUMN_WIDTHS: list[int] = [18, 18, 35]  # period, region, main service
+_JOB_ROLE_COLUMN_WIDTH: int = 35
+_VALUE_COLUMN_WIDTH: int = 35
 DOWNLOAD_WORKBOOK_STEM: str = "monthly_tracker_data_download"
 TABLE_NAMES: dict[str, str] = {
     "T0": "t0_filled_posts",
@@ -401,27 +401,20 @@ def _table_formatting(
     Returns:
         list[dict]: gptables additional formatting.
     """
-    first_value = label_count
-    last_value = label_count + value_count - 1
-    value_formatting = [
-        {
-            "column": {
-                "columns": [column],
-                "format": {
-                    **value_format,
-                    **({"left": 1} if column == first_value else {}),
-                    **({"right": 1} if column == last_value else {}),
-                },
-            }
-        }
-        for column in range(first_value, last_value + 1)
-    ]
-    return [
+    formatting = [
         {"column": {"columns": [0], "format": {"left": 1}}},
         {"column": {"columns": [label_count - 1], "format": {"right": 1}}},
-        *value_formatting,
-        {"row": {"rows": -1, "format": {"bottom": 1}}},
     ]
+    last_column = label_count + value_count - 1
+    for column in range(label_count, last_column + 1):
+        column_format = dict(value_format)
+        if column == label_count:
+            column_format["left"] = 1
+        if column == last_column:
+            column_format["right"] = 1
+        formatting.append({"column": {"columns": [column], "format": column_format}})
+    formatting.append({"row": {"rows": -1, "format": {"bottom": 1}}})
+    return formatting
 
 
 def _enable_table_filters(filename: str | Path, table_names: list[str]) -> None:
