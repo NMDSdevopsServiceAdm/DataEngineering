@@ -35,14 +35,15 @@ State the prefix in the lead-in sentence (see Output); if it's unclear what it s
 
 ## 3. Ask the open questions
 
-**Do not write any card text until this step is finished.** List every open choice (limits, thresholds,
-location, failure behaviour, naming, scope boundaries), even if the answer is none. Ask each with
-`AskUserQuestion`, one at a time, recommended option first. Stop if the user says to park the rest.
+**Ask at least one question before writing any card text**, unless the user says to park them. List every
+open choice (limits, thresholds, location, failure behaviour, naming, scope boundaries). Ask each with
+`AskUserQuestion` (in chat if unavailable), one at a time, recommended option first. Stop if the user says
+to park the rest.
 
 - Fold each answer into the card's TODO, Scope or Where as fact.
 - "Not decided yet" is never a reason to defer: ask. Keep "Confirm during scoping: ..." only for a
   genuine known unknown, and name its blocker: an earlier card's findings ("depends on E1's findings"),
-  data not yet inspected, or someone outside the conversation.
+  data not yet inspected, someone outside the conversation, or the user parking it.
 - Self-check before output: any "Confirm during scoping" bullet with no named blocker goes back to the user
   as a question.
 - This Q&A is chat before any block; the text limits in Output apply only to the cards.
