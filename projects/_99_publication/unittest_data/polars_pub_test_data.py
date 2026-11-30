@@ -1849,7 +1849,7 @@ class PrepareTableForPublicationTestCase:
         return pytest.param(self, id=self.id)
 
 
-prepare_t0_for_publication_test_cases = [
+prepare_filled_posts_for_publication_test_cases = [
     PrepareTableForPublicationTestCase(
         id="t0_publishes_rounded_posts_and_locations",
         input_data=[
@@ -1868,7 +1868,13 @@ prepare_t0_for_publication_test_cases = [
             ),
         ],
         expected_data=[
-            ("Mar 2026", "London", _ALL_CQC_LOCATIONS, 1200.0, 30),
+            (
+                "Mar 2026",
+                "London",
+                _ALL_CQC_LOCATIONS,
+                PublishedJobGroupLabels.all_job_roles,
+                1200.0,
+            ),
         ],
     ),
     PrepareTableForPublicationTestCase(
@@ -1889,7 +1895,13 @@ prepare_t0_for_publication_test_cases = [
             ),
         ],
         expected_data=[
-            ("Mar 2026", "London", _ALL_CQC_LOCATIONS, "[s]", 1),
+            (
+                "Mar 2026",
+                "London",
+                _ALL_CQC_LOCATIONS,
+                PublishedJobGroupLabels.all_job_roles,
+                "[s]",
+            ),
         ],
     ),
     PrepareTableForPublicationTestCase(
@@ -1910,7 +1922,37 @@ prepare_t0_for_publication_test_cases = [
             ),
         ],
         expected_data=[
-            ("Mar 2026", "London", _ALL_CQC_LOCATIONS, 10.0, 1),
+            (
+                "Mar 2026",
+                "London",
+                _ALL_CQC_LOCATIONS,
+                PublishedJobGroupLabels.all_job_roles,
+                10.0,
+            ),
+        ],
+    ),
+]
+
+prepare_location_count_for_publication_test_cases = [
+    PrepareTableForPublicationTestCase(
+        id="publishes_period_region_service_and_location_count",
+        input_data=[
+            (
+                date(2026, 4, 1),
+                "Mar 2026",
+                "London",
+                PublishedJobGroupLabels.all_job_roles,
+                _ALL_CQC_LOCATIONS,
+                1200.0,
+                30,
+                0.1,
+                0.2,
+                0.3,
+                0.4,
+            ),
+        ],
+        expected_data=[
+            ("Mar 2026", "London", _ALL_CQC_LOCATIONS, 30),
         ],
     ),
 ]
@@ -2047,6 +2089,19 @@ download_workbook_publication_data = [
         None,
         None,
         None,
+    ),
+    (
+        date(2026, 9, 1),
+        "Aug 2026",
+        "England",
+        "Care worker",
+        _ALL_CQC_LOCATIONS,
+        800000.0,
+        22100,
+        0.0111,
+        0.0022,
+        0.0654,
+        0.0112,
     ),
 ]
 

@@ -91,11 +91,11 @@ A text page and a data table sheet are added differently. The YAML only holds wo
 1. Add the page to `output_workbook_pages.yaml`: `sheet`, `widths` and `rows`.
 2. Add its key to `_TEXT_PAGES` in `output_workbook_pages.py`. Pages are written in that order, before Contents.
 
-**A data table sheet** (like T0, T1 and T2):
+**A data table sheet** (like T0 to T3):
 
-1. Add a `prepare_<name>_for_publication` function to `output_workbook_utils.py`, like `prepare_t0_for_publication` and `prepare_perc_change_for_publication`. It returns the table to publish as a pandas DataFrame, with `[s]` and `[x]` for suppressed and not-published values.
-2. Add the table to `prepare_download_tables`. The reconciliation check (`fargate/_04_reconcile_output.py`) builds its prepared tables from this function and reads each sheet in `TABLE_NAMES`, so it needs no change. This function also filters the publication data to "All job roles" rows, so a new table sees only those.
-3. Add the sheet to `TABLE_NAMES`, and its entries to `titles` and `value_formats` in `build_download_workbook`.
+1. Add a `prepare_<name>_for_publication` function to `output_workbook_utils.py`, like `prepare_filled_posts_for_publication` and `prepare_perc_change_for_publication`. It returns the table to publish as a pandas DataFrame, with `[s]` and `[x]` for suppressed and not-published values.
+2. Add the table to `prepare_download_tables`. The reconciliation check (`fargate/_04_reconcile_output.py`) builds its prepared tables from this function and reads each sheet in `TABLE_NAMES`, so it needs no change. This function passes every job group and role row to T0 and T1, and only the "All job roles" rows to T2 and T3, so choose which a new table needs.
+3. Add the sheet to `TABLE_NAMES`, and its entries to `titles` and `value_formats` in `build_download_workbook`, and to `_VALUE_COLUMN_COUNTS` (column widths and boxing follow from the label and value column counts).
 4. In `output_workbook_text.py`, add its `TABLE_TITLES` entry and a `T*_TITLE` constant. Contents is built from `TABLE_TITLES`.
 5. In the YAML, add a `revisions` note and a Definitions row if the table needs them.
 6. Add tests for the new function, then check the sheet in Excel (see [Check a change](#check-a-change)).

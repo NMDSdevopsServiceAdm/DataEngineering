@@ -855,8 +855,8 @@ TABLE_ROW = ("Mar 2026", "London", "All CQC locations", 120.0, 10)
 
 
 def _tables() -> dict[str, list[tuple]]:
-    """Three identical rows-as-tuples tables, header first, keyed by sheet name."""
-    return {sheet: [TABLE_HEADER, TABLE_ROW] for sheet in ("T0", "T1", "T2")}
+    """Four identical rows-as-tuples tables, header first, keyed by sheet name."""
+    return {sheet: [TABLE_HEADER, TABLE_ROW] for sheet in ("T0", "T1", "T2", "T3")}
 
 
 class TestCompareDownloadTables:
