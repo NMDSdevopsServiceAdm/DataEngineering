@@ -35,16 +35,17 @@ State the prefix in the lead-in sentence (see Output); if it's unclear what it s
 
 ## 3. Ask the open questions
 
-Before drafting, settle what the plan leaves open so cards carry decisions, not "Confirm during scoping"
-bullets. List every open choice (limits, thresholds, location, failure behaviour, naming, scope
-boundaries), then ask in chat, one question at a time, with a recommended answer where there is one. Stop
-asking if the user says to park the rest.
+**Do not write any card text until this step is finished.** List every open choice (limits, thresholds,
+location, failure behaviour, naming, scope boundaries), even if the answer is none. Ask each with
+`AskUserQuestion`, one at a time, recommended option first. Stop if the user says to park the rest.
 
 - Fold each answer into the card's TODO, Scope or Where as fact.
-- Keep "Confirm during scoping: ..." only for what can't be known yet: it depends on an earlier card's
-  findings, on data not yet inspected, or on someone outside the conversation. Name which ("depends on
-  E1's findings", or the card's title for a single card).
-- The Q&A comes before any card output; the text limits in Output apply only to the cards.
+- "Not decided yet" is never a reason to defer: ask. Keep "Confirm during scoping: ..." only for a
+  genuine known unknown, and name its blocker: an earlier card's findings ("depends on E1's findings"),
+  data not yet inspected, or someone outside the conversation.
+- Self-check before output: any "Confirm during scoping" bullet with no named blocker goes back to the user
+  as a question.
+- This Q&A is chat before any block; the text limits in Output apply only to the cards.
 
 ## 4. Card format
 
@@ -75,7 +76,7 @@ Where: <path or location, only if the plan or user gave one; otherwise delete th
 **Scope:**
 - A concrete piece of work, one line each.
 - Decisions made in step 3, stated as fact.
-- "Confirm during scoping: ..." only for genuinely unknowable items (step 3).
+- Items with a named blocker only, as "Confirm during scoping: ..." (step 3).
 
 **Depends on:** E1 - Add Excel dependencies and decide where the workbook jobs live
 
@@ -133,8 +134,8 @@ Same two code blocks and section order as step 4, with these differences:
 - Run the step 3 question round first, on the (about four) open choices that would change the work
   (limits, thresholds, behaviour on failure, where it lives).
 - **Scope** holds only what the idea states or directly implies — or, when a plan exists, what the plan
-  states for this one item (never other items) — plus the answers from the question round. Whatever is
-  still genuinely unknowable goes in as a "Confirm during scoping: ..." bullet. Don't add tests, logging,
+  states for this one item (never other items) — plus the answers from the question round. Only what has
+  a named blocker (step 3) goes in as a "Confirm during scoping: ..." bullet. Don't add tests, logging,
   acceptance criteria or other work the idea didn't mention.
 - **TODO** comes first and holds what the idea (or the plan, for this item) states plus the question-round
   answers. Omit **Where** unless stated or answered.
@@ -154,7 +155,7 @@ into the card title, description block into the card description.
 
 ## Output
 
-In chat. Apart from the blocks, the only text allowed is:
+In chat. The step 3 questions come first and are exempt. Apart from the blocks, the only text allowed is:
 
 - **Label lines** directly above a block — `Card E2a`, `Title:`, `Description:`, or a block's name. Labels,
   not prose.
