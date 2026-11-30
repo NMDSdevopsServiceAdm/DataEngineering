@@ -13,6 +13,7 @@ import projects._99_publication.unittest_data.polars_pub_test_data as Data
 from projects._99_publication.monthly_tracker_filled_posts.tests import xlsx_support
 from projects._99_publication.unittest_data.image_test_data import make_png
 from utils.column_names.publication_columns import PublicationColumns as Pub
+from utils.column_values.categorical_column_values import PublishedJobGroupLabels
 
 
 class TestGetPublicationDate:
@@ -148,6 +149,14 @@ class TestPreparePercChangeForPublication:
         assert returned_df[Pub.monthly_percentage_change].tolist() == [0.012]
 
 
+JOB_ROLE_INDEX = PUBLICATION_SCHEMA.names().index(Pub.job_group_and_role)
+ALL_ROWS = len(Data.download_workbook_publication_data)
+ALL_JOB_ROLES_ROWS = sum(
+    row[JOB_ROLE_INDEX] == PublishedJobGroupLabels.all_job_roles
+    for row in Data.download_workbook_publication_data
+)
+
+
 class TestPrepareLocationCountForPublication:
     expected_columns = [
         Pub.period,
@@ -190,7 +199,7 @@ class TestPrepareDownloadTables:
     def test_filled_posts_tables_include_every_job_role_row(self, sheet):
         returned_df = self.returned_tables()[sheet]
 
-        assert len(returned_df) == len(Data.download_workbook_publication_data)
+        assert len(returned_df) == ALL_ROWS
         assert Pub.job_group_and_role in returned_df.columns
 
     def test_job_role_follows_main_service_on_t0_and_t1(self):
@@ -204,7 +213,7 @@ class TestPrepareDownloadTables:
     def test_location_count_tables_use_only_all_job_roles_rows(self, sheet):
         returned_df = self.returned_tables()[sheet]
 
-        assert len(returned_df) == len(Data.download_workbook_publication_data) - 1
+        assert len(returned_df) == ALL_JOB_ROLES_ROWS
         assert Pub.job_group_and_role not in returned_df.columns
 
     def test_t0_has_no_location_count(self):
@@ -232,10 +241,10 @@ class TestGetLatestPeriod:
 class TestBuildDownloadWorkbook:
     table_sheets = ["T0", "T1", "T2", "T3"]
     published_rows = {
-        "T0": len(Data.download_workbook_publication_data),
-        "T1": len(Data.download_workbook_publication_data),
-        "T2": len(Data.download_workbook_publication_data) - 1,
-        "T3": len(Data.download_workbook_publication_data) - 1,
+        "T0": ALL_ROWS,
+        "T1": ALL_ROWS,
+        "T2": ALL_JOB_ROLES_ROWS,
+        "T3": ALL_JOB_ROLES_ROWS,
     }
     # label columns then value columns
     column_counts = {"T0": (4, 1), "T1": (4, 2), "T2": (3, 1), "T3": (3, 2)}
@@ -345,7 +354,7 @@ class TestBuildDownloadWorkbook:
         ] == expected_columns
 
     @pytest.mark.parametrize("sheet", table_sheets)
-    def test_table_row_count_matches_input(self, workbook, sheet):
+    def test_table_row_count_matches_expected_rows(self, workbook, sheet):
         worksheet = workbook[sheet]
         first_data_row = self.header_row_number(worksheet) + 1
 

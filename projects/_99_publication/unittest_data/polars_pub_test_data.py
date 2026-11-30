@@ -1851,7 +1851,7 @@ class PrepareTableForPublicationTestCase:
 
 prepare_filled_posts_for_publication_test_cases = [
     PrepareTableForPublicationTestCase(
-        id="t0_publishes_rounded_posts_and_locations",
+        id="publishes_rounded_posts_with_job_role",
         input_data=[
             (
                 date(2026, 4, 1),
