@@ -55,7 +55,7 @@ _THEME_CONFIG: dict = {
 }
 _TABLE_ROW_INDEX: int = 4  # blank row between the sheet description and header
 _TABLE_INSTRUCTIONS = "This sheet contains 1 table."
-_LABEL_COLUMN_WIDTHS: list[int] = [18, 18, 35]  # period, region, main service
+_LABEL_COLUMN_WIDTHS: list[int] = [18, 35, 35]  # period, region, main service
 _JOB_ROLE_COLUMN_WIDTH: int = 35
 _VALUE_COLUMN_WIDTH: int = 35
 DOWNLOAD_WORKBOOK_STEM: str = "monthly_tracker_data_download"
