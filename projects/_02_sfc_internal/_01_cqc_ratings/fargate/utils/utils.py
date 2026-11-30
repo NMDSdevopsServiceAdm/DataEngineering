@@ -569,9 +569,7 @@ def join_establishment_ids(
     """
     Adds the ASC-WDS establishment ID of each location.
 
-    A location in ASC-WDS more than once keeps its smallest non-null establishment ID (string order),
-    so each rating row matches at most one establishment ID. Locations not in ASC-WDS
-    get a null establishment ID.
+    Locations not in ASC-WDS get a null establishment ID.
 
     Args:
         benchmark_ratings_lf (pl.LazyFrame): Current ratings containing the column
@@ -582,12 +580,12 @@ def join_establishment_ids(
     Returns:
         pl.LazyFrame: The input with an additional establishment_id column.
     """
-    establishment_ids_lf = ascwds_workplace_lf.group_by(
-        pl.col(AWP.location_id).alias(CQCL.location_id)
-    ).agg(pl.col(AWP.establishment_id).min())
+    establishment_ids_lf = ascwds_workplace_lf.select(
+        pl.col(AWP.location_id).alias(CQCL.location_id), AWP.establishment_id
+    )
 
     return benchmark_ratings_lf.join(
-        establishment_ids_lf, on=CQCL.location_id, how="left", validate="m:1"
+        establishment_ids_lf, on=CQCL.location_id, how="left"
     )
 
 

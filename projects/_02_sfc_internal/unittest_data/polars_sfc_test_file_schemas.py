@@ -441,6 +441,13 @@ class FlattenCQCRatings:
         ]
     )
 
+    expected_main_standard_schema = pl.Schema(
+        [
+            *standard_ratings_schema.items(),
+            (CQCRatingsColumns.location_id_hash, pl.String),
+        ]
+    )
+
     # Sequence columns come first and location_id last, so the output order is
     # set by the select rather than inherited from the input.
     create_standard_ratings_dataset_schema = pl.Schema(

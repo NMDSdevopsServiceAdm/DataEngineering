@@ -81,13 +81,6 @@ def main(
 
     cqc_ratings_lf = cqc_snapshot_lf.join(cqc_delta_lf, on=CQCL.location_id, how="left")
 
-    ascwds_workplace_lf = utils.scan_parquet(
-        ascwds_workplace_source, selected_columns=ASCWDS_WORKPLACE_COLUMNS_TO_IMPORT
-    )
-    ascwds_workplace_lf = rUtils.filter_to_first_import_of_most_recent_month(
-        ascwds_workplace_lf
-    )
-
     current_ratings_lf = rUtils.prepare_current_ratings(cqc_ratings_lf)
     historic_ratings_lf = rUtils.prepare_historic_ratings(cqc_ratings_lf)
     assessment_ratings_lf = rUtils.prepare_assessment_ratings(cqc_ratings_lf)
@@ -113,6 +106,13 @@ def main(
     benchmark_ratings_lf = rUtils.add_good_and_outstanding_flag_column(
         benchmark_ratings_lf
     )
+    ascwds_workplace_lf = utils.scan_parquet(
+        ascwds_workplace_source, selected_columns=ASCWDS_WORKPLACE_COLUMNS_TO_IMPORT
+    )
+    ascwds_workplace_lf = rUtils.filter_to_first_import_of_most_recent_month(
+        ascwds_workplace_lf
+    )
+
     benchmark_ratings_lf = rUtils.join_establishment_ids(
         benchmark_ratings_lf, ascwds_workplace_lf
     )

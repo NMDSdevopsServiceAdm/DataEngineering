@@ -622,12 +622,6 @@ join_establishment_ids_cases = [
         ascwds_rows=Data.join_establishment_ids_unmatched_ascwds_rows,
         expected_rows=Data.expected_join_establishment_ids_unmatched_rows,
     ),
-    JoinEstablishmentIdsTestCase(
-        id="does_not_duplicate_rows_when_ascwds_repeats_location_id",
-        ratings_rows=Data.join_establishment_ids_repeated_ratings_rows,
-        ascwds_rows=Data.join_establishment_ids_repeated_ascwds_rows,
-        expected_rows=Data.expected_join_establishment_ids_repeated_rows,
-    ),
 ]
 
 

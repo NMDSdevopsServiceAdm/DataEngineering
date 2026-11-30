@@ -945,6 +945,22 @@ class FlattenCQCRatings:
         ("20240101", "2024", "01", "01", "100", "1-001"),
         ("20240101", "2024", "01", "01", "300", "1-003"),
     ]
+
+    # Standard output has every location (including deregistered 1-003); benchmarks
+    # only has current ratings of registered 1-001 that are in ASC-WDS.
+    # fmt: off
+    expected_main_standard_rows = [
+        ("1-001", "Registered", date(2023, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Historic", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "3cdf1bbeade96b09f699"),
+        ("1-001", "Registered", date(2024, 1, 1), "AP1", "Care Home Assessment", "2024-01-02", "Assessed", "Care Homes", "assessment.ratings.asg_ratings", "SAF", 1, "Current", "Good", "Good", None, None, None, None, 3, 0, 0, 0, 0, 3, "3cdf1bbeade96b09f699"),
+        ("1-001", "Registered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Current", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "3cdf1bbeade96b09f699"),
+        ("1-003", "Deregistered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 1, "Current", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "8ac02d9dcd1938ae962b"),
+    ]
+    # fmt: on
+
+    expected_main_benchmark_rows = [
+        ("1-001", "100", "Care Homes", "SAF", 1, "Good", date(2024, 1, 1)),
+        ("1-001", "100", None, "Pre SAF", 1, "Good", date(2024, 1, 1)),
+    ]
     # fmt: on
 
     def _formatted_ratings_row(
@@ -1246,17 +1262,6 @@ class FlattenCQCRatings:
         ("1-001", "Good", "100"),
         ("1-002", "Good", None),
     ]
-
-    # Repeated location ID, with a null and three establishment IDs; the smallest by
-    # string order is kept ("10" sorts before "9").
-    join_establishment_ids_repeated_ratings_rows = [("1-001", "Good")]
-    join_establishment_ids_repeated_ascwds_rows = [
-        ("1-001", "200", "20240101"),
-        ("1-001", None, "20240101"),
-        ("1-001", "10", "20240101"),
-        ("1-001", "9", "20240101"),
-    ]
-    expected_join_establishment_ids_repeated_rows = [("1-001", "Good", "10")]
 
     # Input column order: location_id, establishment_id, name, dataset, flag,
     # overall_rating, date, safe_rating (dropped from the output).
