@@ -1,3 +1,4 @@
+import copy
 import os
 import re
 import zipfile
@@ -11,7 +12,7 @@ import polars as pl
 
 from projects._99_publication.monthly_tracker_filled_posts.fargate.utils.publication_utils import (
     import_date_to_period_month,
-    round_percentage,
+    percentage_as_rounded_fraction,
 )
 from projects._99_publication.monthly_tracker_filled_posts.fargate.utils.workbook_helpers import (
     set_column_widths,
@@ -25,9 +26,11 @@ from projects._99_publication.monthly_tracker_filled_posts.fargate.utils.output_
     T0_TITLE,
     T1_TITLE,
     T2_TITLE,
+    T3_TITLE,
     TABLE_TITLES,
 )
 from utils.column_names.publication_columns import PublicationColumns as Pub
+from utils.column_values.categorical_column_values import PublishedJobGroupLabels
 
 _PUBLICATION_DAY_OF_MONTH: int = 15
 _FIRST_WEEKEND_WEEKDAY: int = 5  # date.weekday(): Saturday
@@ -52,12 +55,14 @@ _THEME_CONFIG: dict = {
 }
 _TABLE_ROW_INDEX: int = 4  # blank row between the sheet description and header
 _TABLE_INSTRUCTIONS = "This sheet contains 1 table."
-_TABLE_COLUMN_WIDTHS: list[int] = [18, 18, 29, 36, 36]
-_TABLE_NAMES: dict[str, str] = {
+DOWNLOAD_WORKBOOK_STEM: str = "monthly_tracker_data_download"
+TABLE_NAMES: dict[str, str] = {
     "T0": "t0_filled_posts",
     "T1": "t1_filled_posts_perc_change",
-    "T2": "t2_location_count_perc_change",
+    "T2": "t2_location_count",
+    "T3": "t3_location_count_perc_change",
 }
+_VALUE_COLUMN_COUNTS: dict[str, int] = {"T0": 1, "T1": 2, "T2": 1, "T3": 2}
 _COUNT_FORMAT = {"num_format": "#,##0", "align": "right"}
 _PERCENTAGE_FORMAT = {"num_format": "0.0%", "align": "right"}
 
@@ -101,11 +106,11 @@ def format_publication_date(publication_date: date) -> str:
     return f"{publication_date:%B} {day}{suffix} {publication_date.year}"
 
 
-def prepare_t0_for_publication(publication_lf: pl.LazyFrame) -> pd.DataFrame:
+def prepare_filled_posts_for_publication(publication_lf: pl.LazyFrame) -> pd.DataFrame:
     """
-    Builds the published T0 table: the period label as "Period" and the
-    rounded filled posts as "Estimated filled posts", with a suppressed (null)
-    value shown as "[s]".
+    Builds the published T0 table: the period label as "Period", the job
+    group and role and the rounded filled posts as "Estimated filled posts",
+    with a suppressed (null) value shown as "[s]".
 
     Collects once, after selecting the published columns, as gptables needs
     pandas.
@@ -121,8 +126,8 @@ def prepare_t0_for_publication(publication_lf: pl.LazyFrame) -> pd.DataFrame:
         pl.col(Pub.period_label_short).alias(Pub.period),
         Pub.region,
         Pub.main_service,
+        Pub.job_group_and_role,
         pl.col(Pub.estimated_filled_posts_rounded).alias(Pub.estimated_filled_posts),
-        Pub.cqc_locations,
     )
     return _collect_with_labels(
         published_lf, {Pub.estimated_filled_posts: SUPPRESSED_LABEL}
@@ -130,14 +135,17 @@ def prepare_t0_for_publication(publication_lf: pl.LazyFrame) -> pd.DataFrame:
 
 
 def prepare_perc_change_for_publication(
-    publication_lf: pl.LazyFrame, april_column: str, cumulative_column: str
+    publication_lf: pl.LazyFrame,
+    april_column: str,
+    cumulative_column: str,
+    include_job_role: bool,
 ) -> pd.DataFrame:
     """
-    Builds a published percentage change table (T1 or T2): the period label
-    as "Period", the change since April as "Annual percentage change" and the
-    cumulative short-term change as "Monthly percentage change", both as
-    fractions rounded to one decimal place of a percentage, with a null value
-    shown as "[x]".
+    Builds a published percentage change table (T1 or T3): the period label
+    as "Period", optionally the job group and role, the change since April as
+    "Annual percentage change" and the cumulative short-term change as
+    "Monthly percentage change", both as fractions rounded to one decimal
+    place of a percentage, with a null value shown as "[x]".
 
     Collects once, after selecting the published columns, as gptables needs
     pandas.
@@ -148,6 +156,8 @@ def prepare_perc_change_for_publication(
         april_column (str): the change since April column to publish.
         cumulative_column (str): the cumulative short-term change column to
             publish.
+        include_job_role (bool): whether to publish the job group and role
+            after main service.
 
     Returns:
         pd.DataFrame: the table to publish.
@@ -156,10 +166,11 @@ def prepare_perc_change_for_publication(
         pl.col(Pub.period_label_short).alias(Pub.period),
         Pub.region,
         Pub.main_service,
-        _percentage_as_rounded_fraction(april_column).alias(
+        *([Pub.job_group_and_role] if include_job_role else []),
+        percentage_as_rounded_fraction(april_column).alias(
             Pub.annual_percentage_change
         ),
-        _percentage_as_rounded_fraction(cumulative_column).alias(
+        percentage_as_rounded_fraction(cumulative_column).alias(
             Pub.monthly_percentage_change
         ),
     )
@@ -172,18 +183,64 @@ def prepare_perc_change_for_publication(
     )
 
 
-def _percentage_as_rounded_fraction(column: str) -> pl.Expr:
+def prepare_location_count_for_publication(
+    publication_lf: pl.LazyFrame,
+) -> pd.DataFrame:
     """
-    Rounds a fractional percentage change to one decimal place of a
-    percentage (0.0321 -> 0.032) as a Float64 free of Float32 noise.
+    Builds the published T2 table: the period label as "Period" and the count
+    of CQC locations.
+
+    Collects once, after selecting the published columns, as gptables needs
+    pandas.
 
     Args:
-        column (str): the fractional percentage change column.
+        publication_lf (pl.LazyFrame): the publication data written by the
+            output stage.
 
     Returns:
-        pl.Expr: the rounded fraction.
+        pd.DataFrame: the table to publish.
     """
-    return (round_percentage(column) / 100).round(3)
+    published_lf = publication_lf.select(
+        pl.col(Pub.period_label_short).alias(Pub.period),
+        Pub.region,
+        Pub.main_service,
+        Pub.cqc_locations,
+    )
+    return _collect_with_labels(published_lf, {})
+
+
+def prepare_download_tables(publication_lf: pl.LazyFrame) -> dict[str, pd.DataFrame]:
+    """
+    Builds the published T0, T1, T2 and T3 tables, keyed by sheet name. T0 and
+    T1 (filled posts) include every job group and role; T2 and T3 (location
+    counts) use the "All job roles" rows only and have no job role column.
+
+    Args:
+        publication_lf (pl.LazyFrame): the publication data written by the
+            output stage.
+
+    Returns:
+        dict[str, pd.DataFrame]: the table to publish on each sheet.
+    """
+    all_job_roles_lf = publication_lf.filter(
+        pl.col(Pub.job_group_and_role) == PublishedJobGroupLabels.all_job_roles
+    )
+    return {
+        "T0": prepare_filled_posts_for_publication(publication_lf),
+        "T1": prepare_perc_change_for_publication(
+            publication_lf,
+            Pub.unfiltered_filled_posts_april_pct_change,
+            Pub.unfiltered_short_sfc_cum_pct_change,
+            include_job_role=True,
+        ),
+        "T2": prepare_location_count_for_publication(all_job_roles_lf),
+        "T3": prepare_perc_change_for_publication(
+            all_job_roles_lf,
+            Pub.unfiltered_locationid_count_april_pct_change,
+            Pub.unfiltered_short_locationid_count_cum_pct_change,
+            include_job_role=False,
+        ),
+    }
 
 
 def get_latest_import_date(publication_lf: pl.LazyFrame) -> date:
@@ -246,7 +303,7 @@ def build_download_workbook(
     """
     Writes the public data download workbook: the Frontpage, Introduction,
     Revisions, Definitions and Contents pages, then one gptables sheet per
-    table (T0, T1, T2), each a column selection of the publication data.
+    table (T0 to T3), each a column selection of the publication data.
 
     Reading the data and storing the workbook are left to the caller. The data
     is small, so it is collected once as it feeds every sheet and the latest
@@ -265,28 +322,18 @@ def build_download_workbook(
         get_publication_date(get_latest_import_date(publication_lf))
     )
     subtitles = [f"Skills for Care's workforce estimates as at {latest_period:%b-%Y}"]
-    tables = {
-        "T0": prepare_t0_for_publication(publication_lf),
-        "T1": prepare_perc_change_for_publication(
-            publication_lf,
-            Pub.filled_posts_april_perc_change,
-            Pub.filled_posts_cum_perc_change_short,
-        ),
-        "T2": prepare_perc_change_for_publication(
-            publication_lf,
-            Pub.locationid_count_april_perc_change,
-            Pub.locationid_count_cum_perc_change_short,
-        ),
-    }
-    titles = {"T0": T0_TITLE, "T1": T1_TITLE, "T2": T2_TITLE}
+    tables = prepare_download_tables(publication_lf)
+    titles = {"T0": T0_TITLE, "T1": T1_TITLE, "T2": T2_TITLE, "T3": T3_TITLE}
     value_formats = {
         "T0": _COUNT_FORMAT,
         "T1": _PERCENTAGE_FORMAT,
-        "T2": _PERCENTAGE_FORMAT,
+        "T2": _COUNT_FORMAT,
+        "T3": _PERCENTAGE_FORMAT,
     }
 
     workbook = gpt.GPWorkbook(str(filename))
-    workbook.set_theme(gpt.Theme(_THEME_CONFIG))
+    # gptables alters the config it is given, so each build gets its own copy.
+    workbook.set_theme(gpt.Theme(copy.deepcopy(_THEME_CONFIG)))
     write_pages(
         workbook,
         {
@@ -297,42 +344,77 @@ def build_download_workbook(
         logo,
     )
     for sheet_name, table in tables.items():
+        value_count = _VALUE_COLUMN_COUNTS[sheet_name]
+        label_count = len(table.columns) - value_count
         gptable = gpt.GPTable(
             table=table,
-            table_name=_TABLE_NAMES[sheet_name],
+            table_name=TABLE_NAMES[sheet_name],
             title=titles[sheet_name],
             subtitles=subtitles,
             instructions=_TABLE_INSTRUCTIONS,
             index_columns={},
-            additional_formatting=_table_formatting(value_formats[sheet_name]),
+            additional_formatting=_table_formatting(
+                label_count, value_count, value_formats[sheet_name]
+            ),
             table_row_index=_TABLE_ROW_INDEX,
         )
         worksheet = workbook.add_worksheet(sheet_name)
         worksheet.write_gptable(gptable, False, [])
-        set_column_widths(worksheet, _TABLE_COLUMN_WIDTHS)
+        set_column_widths(worksheet, _table_column_widths(label_count, value_count))
     workbook.close()
-    _enable_table_filters(filename, list(_TABLE_NAMES.values()))
+    _enable_table_filters(filename, list(TABLE_NAMES.values()))
 
 
-def _table_formatting(value_format: dict) -> list[dict]:
+def _table_column_widths(label_count: int, value_count: int) -> list[int]:
     """
-    Builds the formatting that boxes a table's label columns (period, region,
-    main service) and its two value columns separately, with the value format
-    applied to the value columns.
+    Builds a table's column widths: the label columns (period, region, main
+    service and, when present, job group and role) then the value columns.
 
     Args:
-        value_format (dict): format of the two value columns.
+        label_count (int): number of label columns, 3 or 4.
+        value_count (int): number of value columns.
+
+    Returns:
+        list[int]: width of each column, in characters.
+    """
+    LABEL_COLUMN_WIDTHS = [18, 35, 35]  # period, region, main service
+    JOB_ROLE_COLUMN_WIDTH = 35
+    VALUE_COLUMN_WIDTH = 35
+    label_widths = LABEL_COLUMN_WIDTHS + [JOB_ROLE_COLUMN_WIDTH] * (
+        label_count - len(LABEL_COLUMN_WIDTHS)
+    )
+    return label_widths + [VALUE_COLUMN_WIDTH] * value_count
+
+
+def _table_formatting(
+    label_count: int, value_count: int, value_format: dict
+) -> list[dict]:
+    """
+    Builds the formatting that boxes a table's label columns and its value
+    columns separately, with the value format applied to the value columns.
+
+    Args:
+        label_count (int): number of label columns, at least 2.
+        value_count (int): number of value columns, at least 1.
+        value_format (dict): format of the value columns.
 
     Returns:
         list[dict]: gptables additional formatting.
     """
-    return [
+    formatting = [
         {"column": {"columns": [0], "format": {"left": 1}}},
-        {"column": {"columns": [2], "format": {"right": 1}}},
-        {"column": {"columns": [3], "format": {**value_format, "left": 1}}},
-        {"column": {"columns": [4], "format": {**value_format, "right": 1}}},
-        {"row": {"rows": -1, "format": {"bottom": 1}}},
+        {"column": {"columns": [label_count - 1], "format": {"right": 1}}},
     ]
+    last_column = label_count + value_count - 1
+    for column in range(label_count, last_column + 1):
+        column_format = dict(value_format)
+        if column == label_count:
+            column_format["left"] = 1
+        if column == last_column:
+            column_format["right"] = 1
+        formatting.append({"column": {"columns": [column], "format": column_format}})
+    formatting.append({"row": {"rows": -1, "format": {"bottom": 1}}})
+    return formatting
 
 
 def _enable_table_filters(filename: str | Path, table_names: list[str]) -> None:

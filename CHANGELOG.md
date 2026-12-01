@@ -7,6 +7,77 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added imputation of the turnover rate in the Starters, Leavers and Vacancies Pipeline: a trendline fill, an employee-weighted rolling average with fallback to coarser groups, and an imputed rate, with validation and a SageMaker experiment to choose the setup.
+- Added a `catch-up` skill that summarises merged work over a date range for an engineer returning from leave, focused on new and changed shared functions.
+- Added `current_cssr` to the Employment Status merged dataset, with a validation check.
+- Extended the Hackathon Worker Turnover train split to 1 October 2025, with `is_leaver` and `turnover_rate` set to null in the train split from 1 December 2024.
+- Added a "Comp prev publication - JR" sheet to the Monthly Tracker assessment workbook, comparing previous and current publication percentage changes by job role; the existing sheet is now "Comp prev publication - MS".
+- Added imputed hourly pay minus National Living Wage and days sick (straight-line between known values, then carried forward and back) to the Hackathon Worker Turnover job.
+- Added a student destination to the Hackathon Worker Turnover job holding the test split without `is_leaver` or `turnover_rate`; the test split now holds only its key columns, `is_leaver` and `turnover_rate`. Each dataset has its own validation script.
+- Added years in role and years in sector, at the establishment's latest save date (null when the start is after it), to the Hackathon Worker Turnover job output.
+- Added `keep_value_if_changed_expr` to `cleaning_utils`, an expression that keeps a value only on the import date that first shows its change date. The Hackathon Worker Turnover job uses it for `hourly_pay` and `days_sick`, and no longer includes `pay_save_date`.
+- Added a shared hackathon scoring function that checks students' predictions and returns worker-level (AUC, Brier score) and workplace-level (mean absolute error of leave rate, for workplaces with at least 10 scored workers) scores against the held-back test answers.
+- Added organisation ID and training flag (with labels) to the Hackathon Worker Turnover output.
+- Added CSSR and region, matched from the workplace postcode to the ONS postcode directory, to the Hackathon Worker Turnover job output.
+- Added `keep_value_if_changed_expr` to `cleaning_utils`, an expression that keeps a value only on the import date that first shows its change date. The Hackathon Worker Turnover job uses it for `hourly_pay` and `days_sick`, and no longer includes `pay_save_date`.
+- Added age imputation to the Hackathon Worker Turnover job, with the source of each age.
+- Added ethnicity and within/outside adult social care source of recruitment group labels, imputed, to the Hackathon Worker Turnover job output and its validation.
+- Added a guide to maintaining the Monthly Tracker workbooks, and documented where to find them.
+- Added a train/holdout/test `split` column to the Hackathon Worker Turnover job, with each split written separately and the train and test splits validated.
+- Added a validation job for the Hackathon Worker Turnover output.
+- Added the National Living Wage rate at each snapshot, and hourly pay minus it, to the Hackathon Worker Turnover job.
+- Added `hourly_pay_minus_nlw_clean` to the Hackathon Worker Turnover job, the pay difference from the National Living Wage with negative values and values above the 99th percentile for its import date and job role set to null.
+- Added a `_labels` column for 9 coded raw worker columns (not nationality or country of birth) to the Hackathon Worker Turnover job output; unmapped codes keep their raw code.
+- Added `hours` and `hourly_pay` columns to the Hackathon Worker Turnover job, replacing the raw hourly rate, salary, contracted hours and average hours columns.
+- Added previous run April and short-term cumulative percentage changes, and their differences from the current run, to the Monthly Tracker assessment.
+- Added job group rollup rows to the Monthly Tracker assessment data, validated against the "All job roles" rows and ignored by the reconciliation check.
+- Added a job group comparison against the promoted archive to the Monthly Tracker reconciliation check.
+- The publication output job builds the data download workbook and saves it to S3, and the reconciliation check compares it with the prepared tables.
+- Added nationality and country of birth groups (British or UK, EEA, Non-EEA) to the Hackathon Worker Turnover job output.
+- Added a headcount reconciliation gap and tolerance flag to the Hackathon Worker Turnover job; gaps outside tolerance are not valid for analysis.
+- Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
+
+### Changed
+- Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
+- Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
+- Removed unused PySpark utility functions, schemas and their tests and test data.
+- Updated the archiving and publication guide and tightened the Monthly Tracker workbook guide.
+- Replaced the PySpark CQC ratings job with the Polars version in SfC-Internal, removing the Glue job.
+- The Monthly Tracker data download workbook now shows filled posts and their percentage change (T0, T1) for every job group and role; location counts are on a new T2 and their percentage change on a new T3, both for all job roles only.
+- Updated the SageMaker skill to encourage matplotlib plots in notebooks, asks up front whether the work needs a branch (pushed with an empty commit so its dev environment builds), and trimmed it to what Claude needs.
+- Selected, renamed and ordered the Hackathon Worker Turnover output columns (dropping the rest), and limited every split to rows valid for analysis.
+- Removed the Hackathon Worker Turnover validation jobs and their tests, and the validation step from its state machine; the state machine is now the filter job then the crawler.
+- Renamed the Hackathon Worker Turnover datasets: `worker_turnover_test` is now `worker_turnover_answers` and `worker_turnover_student` is now `worker_turnover_predict`. The holdout dataset and its validation are removed, and `split` values are now `train` and `predict`.
+- Filled null worker attributes in the Hackathon Worker Turnover job from the same worker's other import dates.
+- Updated the `pytest-pattern` skill and STYLEGUIDE.md so tests for functions that only add columns derive the input by dropping the new columns from the expected data.
+- Replaced negative (not known/recorded) values and the not known, not disclosed and unknown codes in the Hackathon Worker Turnover job's raw worker columns with null.
+- Monthly Tracker cumulative percentage change is now null for each group's baseline period, so the data download workbook shows [x] (the assessment workbook is also affected).
+- The assessment workbook's "Comp prev publication" sheet shows percentage changes instead of filled post counts.
+- Replaced negative (not known/recorded) values in the Hackathon Worker Turnover job's raw worker columns with null.
+- Publication output rows list England, Eastern and East Midlands first, then the other regions alphabetically, with main services in their published order.
+
+### Improved
+- Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
+- Dropped unneeded columns from the hackathon worker turnover output at their last use.
+- Made the Trello cards skill ask clarifying questions before drafting cards.
+- Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
+
+### Fixed
+- Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.
+
+
+## [v2026.10.0] - 09/11/2026
+
+### Added
+- Added 25 raw ASC-WDS worker columns to the Hackathon Worker Turnover job output, with start and pay dates as dates.
+- Added a cleaned main service ID (nulls filled from other import dates) to the cleaned ASC-WDS workplace data, now used by the Hackathon Worker Turnover job in place of the worker data's main service type ID.
+- Added run log runbook guidance for fixing AWS permissions errors.
+- Added an `establishment_active` flag, with months since last save at each snapshot, to the Hackathon Worker Turnover job, and carried the save date through the cleaned ASC-WDS worker data.
+- Added main service type ID to the cleaned ASC-WDS worker data, and a `main_service_type` recode to the Hackathon Worker Turnover job, which now also drops workers without a location ID.
+- Added an `is_leaver` flag to the Hackathon Worker Turnover job, true when a worker is absent from the snapshot 12 months later (null if none exists).
+- Added an `establishment_in_both_snapshots` flag to the Hackathon Worker Turnover job; `is_leaver` is null where it is false.
+- Added `turnover_rate`, `plausible_turnover` and `valid_for_analysis` to the Hackathon Worker Turnover job; a turnover rate of 0 (no leavers in the year) or 1 (everyone left) is implausible.
+- Added share scoring (error, Brier, top 1, skill, coverage) to model evaluation utils.
+- Added a manually-run Hackathon Worker Turnover Step Function that filters the cleaned ASC-WDS worker data to permanent and temporary workers, keeping the earliest file in each month from January 2020, then crawls the output.
 - The assessment job fills the assessment workbook and saves it to S3.
 - Added the mapping of assessment data to the Comp prev publication and comparison sheets of the assessment workbook.
 - Added the mapping of assessment data to the Filled posts sheet of the assessment workbook.
@@ -24,19 +95,37 @@ All notable changes to this project will be documented in this file.
 - Extended the run log update script to select a run for publication and start Publication-Output for it, set the `reconciled` and `locally_checked` flags, and list the month's runs.
 - Added a builder for the public monthly statistics download workbook: pages written from `templates/workbook_pages.yaml`, plus gptables T0, T1 and T2 sheets with `< 10` shown for suppressed filled posts.
 - Mapped unfiltered Capacity Tracker posts and location counts to the assessment workbook's "No filters - long term" sheet.
+- The assessment workbook writer now fills the B7 heading and B14 criteria note on the long term comparison sheet, and the B7 heading on the No filters sheet.
 - Added the previously published run's filled posts and the percentage change from them to the assessment data.
 - Added a 60-day expiration rule to the job role archive's rolling estimates and metadata datasets; the run log is unaffected.
+- Added 60-day expiration rules to the publication prepared data, assessed data, validation reports and workbooks; `_03_output` is unaffected.
 - Added a long-term archive S3 bucket for promoted job role archive runs, with a bucket policy denying object deletion to everyone except the Admin role.
+- Added a CircleCI workflow that, once approved, tags the selected and reconciled run's commit `vYYYY.MM.N`, records the tag in the archive run log, and opens a PR moving that commit's CHANGELOG entries under the version.
+- Extended the run log update script to automatically copy a selected run's estimates and metadata into the long-term archive bucket, setting a new `promoted` flag.
 - Extended the run log update script to automatically copy a selected run's estimates, metadata and run log into the long-term archive bucket, setting a new `promoted` flag.
 - Added a Publication-Output step that waits for a run to be promoted, reconciles the public output's total filled posts with the promoted archive's, and sets `reconciled` and `reconciled_at` in the run log.
+- Extended the run log update script to cut the release tag `vYYYY.MM.N` on a selected run's commit, record the tag in the run log and open a PR moving that commit's CHANGELOG entries under the version; a branch bucket only prints what it would do.
 - Added a GitHub Action that merges PRs labelled `ready-to-merge` to main one at a time, waiting for the previous prod deploy.
 
 ### Changed
+- Included all job role and job group rows, with a job role column, in the monthly tracker output.
+- Extended the Publication-Output reconciliation to compare filled posts for each period and job role, failing with the role and period named when a role differs or is in only one source.
+- Changed the Trello card drafting skill to ask open questions first, label cards by dependency tier, and start each description with /new-ticket.
+- Assessment percentage change columns are now Float64 to reduce rounding drift.
+- Changed the assessment workbook titles to show the run number, and excluded the workbook folder from the publication Glue crawler.
+- Converted the CQC ratings assessment flattening to Polars.
+- Converted the CQC ratings overall-data check to Polars.
+- Converted the CQC ratings standard dataset creation and location ID hashing to Polars.
+- Converted the CQC ratings formatting steps to Polars.
+- Converted the merging of CQC ratings to Polars.
+- Converted the CQC ratings benchmark dataset creation to Polars.
+- Changed the period label column names to `period_label_short` and `period_label_long`, so output column names change.
 - Changed the assessment template to fixed "Cumulative % change" table headings, no longer written per run.
 - Removed the unused GitHub merge queue CircleCI workflow and `gh-readonly-queue` branch exclusions.
 - Renamed employment status and SLV columns to one naming scheme (`ascwds_`/`estimated_` prefix, `emp_stat_`, `pct`, ordered stage suffixes), so output column names change.
 - Changed the run log update script to default to the `run-log-updater` role for the main bucket.
 - Changed the DPR dataset version to be set once in a Terraform variable instead of hardcoded in the DPR step functions.
+- Stopped copying the run log into the long-term archive bucket; Publication-Output now waits for the run's metadata there.
 - Renamed the SLV step function to Ind-CQC-EmpStat-SLV and reordered it so worker and workplace data are prepared in separate branches, workplace data is validated, and the SLV counts steps are no longer run.
 - Changed the download workbook to build its T0, T1 and T2 sheets from the single publication output table.
 - Standardised `coalesce_with_source_labels` so values are always Float32 and the source column is cast to its Enum where one exists.
@@ -61,8 +150,16 @@ All notable changes to this project will be documented in this file.
 - Changed ASC-WDS workplace cleaning to null starters, leavers and vacancies job role columns where their total is not known, and to cast the totals to integers.
 - Changed the Trello card drafting skill to start each card with a TODO and to rename "Summary" to "The problem to solve".
 - Changed the merge-when-ready GitHub Action to run from `main` rather than the labelled PR's copy of the script and workflow.
+- Cast the CQC location ID to `LocationCatType` in each ingest clean job and removed the later casts that only existed because it arrived as a string.
+- Cast the ASC-WDS establishment ID to `EstablishmentCatType` in the workplace and worker clean jobs, validated in both, and removed the later casts that only existed because it arrived as a string.
+- Renamed the Sub ICB areas based on the May 2026 ONS Postcode Directory.
+- Renamed the filled posts, total employed, location count and cumulative percentage change publication columns to the `<filtered/unfiltered>_<short/medium/long>_<ct/sfc>_<measure>` pattern, and prefixed the remaining filled posts and location count columns with `filtered_` or `unfiltered_`.
+- Changed the merge-when-ready GitHub Action to delete the branch and destroy its dev environment after merging.
 
 ### Improved
+- Split the assessment workbook helpers into text, values and writer modules, with no change to the workbook produced.
+- Rounded percentage values and removed decimals from count tables before writing them to the assessment workbook.
+- Replaced the literal table headings in the assessment cell map with shared column value classes.
 - Removed two Polars warnings from the filtering rule update and the ASC-WDS workplace duplicate cleaning.
 - Renamed the monthly tracker workbook modules and template to `output_` and `assessment_` prefixes, and shared the period month, templates folder, column width and workbook-open test helpers between them.
 - Removed redundant starters, leavers and vacancies bounding from the ASC-WDS workplace cleaning job.
@@ -75,6 +172,7 @@ All notable changes to this project will be documented in this file.
 - Fixed the monthly tracker publication's same service type filter to check each term's window, not the whole history.
 - Fixed a flaky thread-count test in the run diagnostics tests.
 - Fixed ASC-WDS workplace cleaning to null all starters, leavers or vacancies job roles when the total or any role is negative or 999.
+- Fixed the CQC API delta downloads failing on short CQC outages: requests now retry for up to 30 minutes in main and about a minute in other workspaces (`CQC_API_RETRY_BUDGET_SECONDS`, set in Terraform) and the Step Function retries failed download tasks.
 
 
 ## [v2026.09.0] - 13/10/2026
@@ -96,6 +194,7 @@ All notable changes to this project will be documented in this file.
 - Added display-formatted columns to the publication clean job: each filled posts aggregate gets a comma-formatted or millions-abbreviated string (e.g. "800,000" or "1.175m"), and the import date gets abbreviated and full month-year string formats (e.g. "Jan 2026" and "January 2026").
 - Added a data-quality cleaning step for the SLV clean job that nulls ASCWDS's `999` "not known" code in starters/leavers/vacancies and records why in a filtering-rule column per metric.
 - Joined cleaned PIR (staff leavers, staff vacancies) and Capacity Tracker (agency hours, plus care home agency headcounts) data into the employment status merge step, so it's available for checking SLV and employment status estimates.
+- Added a modelling dataset builder to investigate employment status models.
 - Added short-term imputation and a rolling average to the employment status impute job: each location and job role's 5 employment status percentages are imputed by interpolating gaps of up to 5 years and carrying the first/last known value up to 2 years beyond the known range, then smoothed into a 6-month rolling average per primary service type, region and job role, with each location counted equally. Region is now carried through from the job role metadata at the merge step. Validation covers region completeness and expected values, that imputed and rolling average percentages fall between 0 and 1, that the rolling average has no nulls, and that both sum to 1.
 - Added project-level model evaluation utilities to `_03_independent_cqc` (location cross-validation folds, a never-submitted flag and a period-to-period jumpiness measure) for the filled posts and employment status models to share.
 - Added `lookback_cap_filter_expr` (12-year cap, 6-month buffer) for job-role-estimates, replacing quarterly sampling; moved `reduced_data_filter_expr` to publication's own utils as its last remaining user.

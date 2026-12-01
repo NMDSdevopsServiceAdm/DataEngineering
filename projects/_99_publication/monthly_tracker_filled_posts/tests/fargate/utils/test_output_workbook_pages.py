@@ -230,20 +230,20 @@ class TestWritePages:
 
         assert [
             (row[0].value, row[1].value)
-            for row in contents.iter_rows(min_row=4, max_row=6)
-        ] == [(sheet, TABLE_TITLES[sheet]) for sheet in ["T0", "T1", "T2"]]
+            for row in contents.iter_rows(min_row=4, max_row=7)
+        ] == [(sheet, TABLE_TITLES[sheet]) for sheet in ["T0", "T1", "T2", "T3"]]
         assert [contents.cell(3, 1).value, contents.cell(3, 2).value] == [
             "Table number",
             "Table title",
         ]
 
     def test_contents_table_numbers_are_plain_text_not_links(self, workbook):
-        cells = [workbook["Contents"].cell(row, 1) for row in range(4, 7)]
+        cells = [workbook["Contents"].cell(row, 1) for row in range(4, 8)]
 
-        assert [cell.value for cell in cells] == ["T0", "T1", "T2"]
-        assert [cell.hyperlink for cell in cells] == [None, None, None]
-        assert [cell.font.u for cell in cells] == [None, None, None]
-        assert [cell.font.color.type for cell in cells] == ["theme"] * 3
+        assert [cell.value for cell in cells] == ["T0", "T1", "T2", "T3"]
+        assert [cell.hyperlink for cell in cells] == [None] * 4
+        assert [cell.font.u for cell in cells] == [None] * 4
+        assert [cell.font.color.type for cell in cells] == ["theme"] * 4
 
     def test_contents_has_borders_on_every_cell(self, workbook):
         contents = workbook["Contents"]

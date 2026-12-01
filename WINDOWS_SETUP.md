@@ -2,30 +2,6 @@
 
 # Requires IT Assistance
 
-### Uninstall any current Java installations (requires IT)
-If you have Java, it will be found in the following file paths:
-
-```
-C:\
-C:\Program Files
-```
-
-### Java Development Kit Install (requires IT)
-1. Java Development Kit Version 8 (you might need to create an Oracle account for this)
-```
-https://www.oracle.com/java/technologies/downloads/#java8-windows
-jdk-8u....-windows-x64.exe
-```
-
-2. Save the files in `C:\Program Files\Java`
-
-3. Rename the `jdk1.8...` folder to `jdk`
-
-4. Rename the `jre1.8...` folder to `jre`
-
-5. Cut both these folders and paste directly into your C: drive so it looks like `C:\jdk` and `C:\jre`
-
-
 ### Downloading JDBC driver to connect AWS Athena to Tableau (requires IT)
 
 1. Install JDBC driver on your pc - version JDBC 2.x with AWS SDK. The file name is AthenaJDBC42-2.1.5.1000.jar
@@ -56,22 +32,8 @@ Secret Access Key | Tableau user AWS secret key from the AWS credentials page. A
 ### Adding system variables (requires IT)
 1. In the search panel, type 'env' and select 'Edit the system environment variables' - this requires IT admin rights
 
-2. In 'system variables', select 'new' and add the following:
-
-Variable name | Value
---- | ---
-HADOOP_HOME | C:\hadoop-3.2.2
-JAVA_HOME | C:\jdk
-
-
-3. Select the 'Path' from 'system variables', press edit and add the below path variables, replacing "_your_name_" for your windows user name:
+2. Select the 'Path' from 'system variables', press edit and add the below path variables, replacing "_your_name_" for your windows user name:
 ```
-C:\Program Files (x86)\Common Files\Oracle\Java\javapath
-C:\hadoop-3.2.2\bin
-C:\'Program Files (x86)'\'Common Files'\Oracle\Java\javapath
-C:\'Program Files (x86)'\'Common Files'\Java\'Java Update'
-C:\Program Files (x86)\Common Files\Oracle\Java\javapath
-C:\jdk\bin
 C:\Terraform
 C:\Users\_your_name_\AppData\Local\Programs\Microsoft VS Code\bin
 C:\Users\_your_name_\AppData\Local\Programs\Git\cmd
@@ -86,36 +48,9 @@ C:\Users\_your_name_\AppData\Local\Programs\Git\cmd
 ```
 C:\Users\_your_name_\AppData\Local\Programs\Microsoft VS Code\bin
 C:\Users\_your_name_\AppData\Local\Programs\Git\cmd
-%HADOOP_HOME%\bin
 ```
 
-4. Add the following new variables, replacing "_your_name_" for your windows user name:
-
-Variable name | Value
---- | ---
-PYSPARK_PYTHON | python
-
 # The rest of the process should not require IT assistance
-
-### Hadoop Install:
-1. Download Hadoop Version 3.2.2 (tar.gz)
-https://hadoop.apache.org/release/3.2.2.html
-
-2. In your Downloads folder, right click on `hadoop-3.2.2.tar.gz`, select 7-Zip and Extract Here
-
-3. Right click the extracted `hadoop-3.2.2.tar`, select 7-Zip, Extract files and extract to `C:\` using 7zip.
-
-4. The file will error towards the end of unzipping, this is expected. Press close when this happens
-
-6. On the webpage below, click Code > Download ZIP
-https://github.com/cdarlint/winutils
-
-7. In your Downloads folder, right click on `winutils-master`, select 7-Zip and Extract Here
-
-8. Copy and paste all files from `Downloads\winutils-master\hadoop-3.2.2\bin` into `C:\hadoop-3.2.2\bin`
-
-9. Press 'replace' if any files have the same names. Hadoop is now installed.
-
 
 ### Git install:
 <i>Note: The following pyenv instructions are from https://github.com/git-guides/install-git</i>

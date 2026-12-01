@@ -1,6 +1,7 @@
 from unittest.mock import Mock, patch
 
 import polars as pl
+import polars.testing as pl_testing
 
 import projects._02_sfc_internal._01_cqc_ratings.fargate.flatten_cqc_ratings as job
 from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_data import (
@@ -9,14 +10,6 @@ from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_data import (
 from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_schemas import (
     FlattenCQCRatings as Schemas,
 )
-from utils.column_names.cqc_ratings_columns import CQCRatingsColumns as CQCRatings
-from utils.column_names.raw_data_files.cqc_location_api_columns import (
-    NewCqcLocationApiColumns as CQCL,
-)
-from utils.column_values.categorical_column_values import (
-    CQCCurrentOrHistoricValues,
-    CQCRatingsDatasetValues,
-)
 
 PATCH_PATH = "projects._02_sfc_internal._01_cqc_ratings.fargate.flatten_cqc_ratings"
 
@@ -24,7 +17,7 @@ PATCH_PATH = "projects._02_sfc_internal._01_cqc_ratings.fargate.flatten_cqc_rati
 class TestMain:
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.utils.scan_parquet")
-    def test_sinks_social_care_ratings_to_both_destinations(
+    def test_sinks_standard_and_benchmark_ratings_to_their_destinations(
         self, scan_parquet_mock: Mock, sink_to_parquet_mock: Mock
     ):
         scan_parquet_mock.side_effect = [
@@ -61,11 +54,20 @@ class TestMain:
         sinks = {c.args[1]: c.args[0] for c in sink_to_parquet_mock.call_args_list}
         assert set(sinks) == {"ratings_dest/", "benchmark_dest/"}
 
-        for sunk_lf in sinks.values():
-            returned_df = sunk_lf.collect()
-            assert set(returned_df[CQCL.location_id]) == {"1-001"}
-            assert sorted(returned_df[CQCRatings.current_or_historic]) == [
-                CQCCurrentOrHistoricValues.current,
-                CQCCurrentOrHistoricValues.historic,
-            ]
-            assert set(returned_df[CQCL.dataset]) == {CQCRatingsDatasetValues.pre_saf}
+        expected_ratings_lf = pl.LazyFrame(
+            Data.expected_main_standard_rows,
+            schema=Schemas.expected_main_standard_schema,
+            orient="row",
+        )
+        pl_testing.assert_frame_equal(
+            expected_ratings_lf, sinks["ratings_dest/"], check_row_order=False
+        )
+
+        expected_benchmark_lf = pl.LazyFrame(
+            Data.expected_main_benchmark_rows,
+            schema=Schemas.expected_create_benchmark_ratings_dataset_schema,
+            orient="row",
+        )
+        pl_testing.assert_frame_equal(
+            expected_benchmark_lf, sinks["benchmark_dest/"], check_row_order=False
+        )
