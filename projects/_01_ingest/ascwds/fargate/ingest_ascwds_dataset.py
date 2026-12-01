@@ -57,8 +57,9 @@ def raise_error_if_mainjrid_includes_unknown_values(lf: pl.LazyFrame) -> None:
         return
 
     # A small aggregation collect (a single count), not a full materialisation
-    # of the LazyFrame. The source CSV is read a second time here as CSV has
-    # no columnar pruning.
+    # of the LazyFrame - the source CSV is still read a second time here since
+    # CSV has no columnar pruning, matching the two-pass cost the original
+    # PySpark filter().count() had.
     count_unknown = (
         lf.select((pl.col(AWK.main_job_role_id) == NOT_KNOWN_JOB_ROLE).sum())
         .collect()

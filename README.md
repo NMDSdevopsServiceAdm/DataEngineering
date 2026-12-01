@@ -4,7 +4,7 @@
 
 ## Welcome
 This repository contains:
-- Polars jobs for data transformation and feature extraction
+- Spark/Polars jobs for data transformation and feature extraction
 - Terraform code for Amazon Web Services deployment
 
 ## About
@@ -25,7 +25,7 @@ This project builds reproducible data pipelines in Amazon Web Services to:
 ## Project Structure
 ```text
 .
-├── projects/               # Polars jobs, transformations and unit tests
+├── projects/               # Spark jobs, transformations and unit tests
 ├── terraform/              # Infrastructure as code
 ```
 

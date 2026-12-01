@@ -107,7 +107,7 @@ bullet back against every round-2 line under that item before finalising, revise
 uncovered. "Other" stays generic — doesn't enumerate its contents.
 
 > Round 2 (5 lines under "Polars migration"): migrated ONS/ASCWDS/PIR ingest; finished migrating
-> job role estimates; removed the old versions now their replacements are live.
+> job role estimates; removed the old PySpark versions now their replacements are live.
 > Round 3: "Continued moving our data pipelines onto the newer platform — most of the major ones
 > are now migrated, with legacy versions retired as each one lands."
 
