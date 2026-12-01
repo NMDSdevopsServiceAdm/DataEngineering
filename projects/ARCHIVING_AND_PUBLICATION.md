@@ -23,12 +23,11 @@ We only archive specific columns in each dataset.
 The `Publication-Assessment` step function starts automatically when the estimates pipeline succeeds, and prepares the run it has just archived.
 Preparation merges the archived job role estimates and metadata, and filters the data to import dates from April six financial years ago onwards, then each quarter up to the start of the previous financial year, then each month for within the previous and current financial years.
 The prepared data is stored per run, partitioned on archive date and run number, so a run can still be published after later runs have been archived.
-The assessment data is then built from the prepared run, with filters for external benchmarking.
-The assessment columns are going to be benchmarked against external data, therefore we only want to include rows that have a value in the external data (all rows receive a filled posts estimate from our pipeline).
-The assessment data is aggregated into high level groupings by region, service and job role.
-The assessment data is partitioned on archive date and run number, so every assessed run is kept. Rebuilding a run replaces that run's partition only.
+The assessment data is then built from the prepared run. The assessment data is used to decide whether a run is approved for publication. It holds unfiltered filled post estimates as well as estimates filtered to where external data for benchmarking is available.
+It is aggregated into high level groupings by region, service and job role.
+It is partitioned on archive date and run number, so every assessed run is kept. Rebuilding a run replaces that run's partition only.
 The same step fills the assessment workbook from the assessment data and saves `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/`, which the publication crawler excludes.
-Every run gets a workbook, so each candidate can be reviewed before it is approved. Assessment workbooks are removed after about two months.
+Every run gets a workbook, so each candidate can be reviewed before it is approved. Workbooks are removed after about two months.
 
 ### Assessment of readiness
 We look at the cumulative percentage change in filled posts per month over time, using the run's assessment workbook.
@@ -43,11 +42,12 @@ Several runs can be approved in a month, so choosing the one to publish is a sep
 Select it with `scripts/update_run_log.sh`, setting `selected_for_publication`.
 Only an approved run archived since the 1st of the month can be selected, and selecting another run moves the selection.
 The script can then start the `Publication-Output` step function with `{"run_number": N}`; otherwise start it by hand with that input.
-It builds the public data from that run's prepared data: the publication summary behind the Tableau output (every job role, job group and rollup row) and the T0, T1 and T2 data-download tables ("All job roles" rows only).
-Public data is only built for a selected run, so the step function fails without a `run_number`.
-It also builds the data download workbook from that data and saves `monthly_tracker_data_download_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_03_output_workbook/`, which the publication crawler excludes.
+It builds an output dataset from the assessment data, then a data download Excel workbook from that output dataset. The Excel workbook has four tables; T0 to T3.
+T0 (filled posts) and T1 (% change in filled posts) hold every job group and role. T2 (location count) and T3 (% change in location count) hold "All job roles" rows only.
+The output dataset and workbook are only built for a selected run, so the step function fails without a `run_number`.
+The data download Excel workbook is saved as `monthly_tracker_data_download_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_03_output_workbook/`, which the publication crawler excludes.
 The workbook's Frontpage logo is read from `publication/logo/skills_for_care_logo.png` in the pipeline resources bucket; the job fails if it is missing or empty, so upload it before the first run.
-The reconciliation step reads the workbook back and checks its T0, T1 and T2 tables against the prepared values (with their `[s]` and `[x]` labels and rounding), as well as the archive totals for each period and job role.
+The reconciliation step reads the workbook back and checks its T0 to T3 tables against the prepared values (with their `[s]` and `[x]` labels and rounding). It also checks the archive's filled posts totals for each period, job role and job group.
 To change a workbook's layout or wording, see `projects/_99_publication/monthly_tracker_filled_posts/MAINTAINING_WORKBOOKS.md`.
 
 If a second estimates run finishes while `Publication-Assessment` is still running for the previous run, the assessment step may read the other run's prepared data.
