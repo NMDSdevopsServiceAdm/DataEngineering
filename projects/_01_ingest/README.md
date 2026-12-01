@@ -20,6 +20,6 @@ We currently ingest and clean data from the following sources:
   - Filtering irrelevant data
   - Handling nulls
   - Standardising formats (e.g. date columns)
-- **Run validations** using [PyDeequ](https://github.com/awslabs/deequ) to ensure data quality and schema consistency.
+- **Run validations** using [Pointblank](https://posit-dev.github.io/pointblank/) to ensure data quality and schema consistency.
 
 This is the foundation for the entire data pipeline.
