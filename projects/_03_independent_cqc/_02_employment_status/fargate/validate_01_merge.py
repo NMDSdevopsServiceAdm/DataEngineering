@@ -24,6 +24,7 @@ SOURCE_COLS_TO_IMPORT = [
     IndCqcColumns.location_id,
     IndCqcColumns.cqc_location_import_date,
     IndCqcColumns.current_region,
+    IndCqcColumns.current_cssr,
     IndCqcColumns.published_job_role_label,
 ]
 
@@ -99,6 +100,16 @@ def main(
             IndCqcColumns.current_region,
             CatValues.current_region_column_values.categorical_values,
             brief="current_region is one of the expected ONS regions",
+        )
+        # cssr, joined in from the job role metadata
+        .col_vals_not_null(
+            IndCqcColumns.current_cssr,
+            brief="current_cssr has no nulls",
+        )
+        .col_vals_in_set(
+            IndCqcColumns.current_cssr,
+            CatValues.current_cssr_column_values.categorical_values,
+            brief="current_cssr is one of the expected local authorities",
         )
         # col_vals_in_set has no na_pass, so this also enforces completeness
         .col_vals_in_set(
