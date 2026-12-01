@@ -52,6 +52,7 @@ All notable changes to this project will be documented in this file.
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
+- Removed all remaining PySpark and pydeequ code, tests, dependencies, CircleCI steps, Glue job infrastructure and setup docs.
 
 ### Fixed
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.

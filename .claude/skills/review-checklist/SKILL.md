@@ -11,7 +11,7 @@ Review as a senior engineer, in this order of weight: **correctness, performance
 - Do suggest renames and restructuring where they make the code clearer or simpler. Fixes are cheap now, so don't hold back on small naming or structure findings; keep them in the right tier.
 - Explain impact concretely — e.g. "this skews the aggregation for X" / "this materialises the full frame before the filter, at N rows that's...", not vague style comments.
 - For Polars-specific scale concerns (laziness, `.over()` vs joins, streaming coverage), see `CLAUDE.md`'s scale-constraint section, or the `over-vs-join` / `polars-streaming-check` skills if the diff touches those areas.
-- Flag docstrings, comments or names that refer to previous code (e.g. PySpark) as Important, and docstrings grown wordy through accretion as Optional.
+- Flag docstrings, comments or names that refer to previous code (e.g. replaced code) as Important, and docstrings grown wordy through accretion as Optional.
 
 ## Reviewer checklist
 
