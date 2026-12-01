@@ -8,7 +8,7 @@ description: Use when a ticket's work is ready for review — "/open-pr", "open 
 1. Confirm the branch is pushed and up to date with remote — run `commit-push` first if not.
 2. Clean up comments, docstrings and names in the diff against `main`: for each one on a touched line, trim,
    rewrite, or remove it if it isn't brief, restates *what* instead of the non-obvious *why*, refers
-   to the previous implementation (e.g. PySpark; the `# converted to polars ->` pointer stays), or
+   to the previous implementation (e.g. replaced code), or
    references something that'll go stale (a ticket number, a PR number, a caller). Rewrite docstrings
    of touched functions as few words as possible. Rename only identifiers inside the unit being changed
    (see CLAUDE.md's upgrade scope). Leave anything outside the diff alone. If this changes any files, commit and
@@ -18,9 +18,7 @@ description: Use when a ticket's work is ready for review — "/open-pr", "open 
 3. Run a sub-agent review of the diff against `main`, following the `review-checklist` skill. This is what satisfies the "Code reviewed by AI" checklist item on the PR template — don't tick it without actually running this.
    - Any **Critical** finding: stop and resolve or discuss with the user before continuing.
    - Important/Optional findings: show them, then continue regardless.
-4. Pick the template from `.github/PULL_REQUEST_TEMPLATE/`:
-   - `polars_migration_template.md` if the diff contains a `# converted to polars ->` marker.
-   - `standard_template.md` otherwise.
+4. Use the template `.github/pull_request_template.md`.
 5. Populate it:
    - Trello link — fill in the ticket number (parsed from the branch name) using the template's placeholder format, e.g. `Trello ticket [#1234](add link)`, and leave `(add link)` as-is. Don't ask the user for the URL or try to populate it.
    - Description of the work.
