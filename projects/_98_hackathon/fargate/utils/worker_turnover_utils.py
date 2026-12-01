@@ -1279,7 +1279,7 @@ def add_split_column(worker_lf: pl.LazyFrame) -> pl.LazyFrame:
     """Adds a categorical `split` column from `ascwds_worker_import_date`.
 
     Values:
-    - "train" for 1 January 2020 to 1 November 2024 inclusive.
+    - "train" for 1 January 2020 to 1 October 2025 inclusive.
     - "predict" for 1 November 2025.
     - Null for any other date or a null date; these rows are not written.
 
@@ -1292,12 +1292,30 @@ def add_split_column(worker_lf: pl.LazyFrame) -> pl.LazyFrame:
     import_date = pl.col(AWKClean.ascwds_worker_import_date)
 
     return worker_lf.with_columns(
-        pl.when(import_date.is_between(date(2020, 1, 1), date(2024, 11, 1)))
+        pl.when(import_date.is_between(date(2020, 1, 1), date(2025, 10, 1)))
         .then(pl.lit("train"))
         .when(import_date == date(2025, 11, 1))
         .then(pl.lit("predict"))
         .cast(pl.Categorical)
         .alias(HackCols.split)
+    )
+
+
+def null_late_train_answers(train_lf: pl.LazyFrame) -> pl.LazyFrame:
+    """Nulls `is_leaver` and `turnover_rate` from 1 December 2024 onwards.
+
+    Args:
+        train_lf (pl.LazyFrame): Train data with `snapshot_date`, `is_leaver`
+            and `turnover_rate`.
+
+    Returns:
+        pl.LazyFrame: The input rows with the answer columns null where
+            `snapshot_date` is on or after 1 December 2024.
+    """
+    return train_lf.with_columns(
+        pl.when(pl.col("snapshot_date") < date(2024, 12, 1))
+        .then(pl.col(ANSWER_COLUMNS))
+        .name.keep()
     )
 
 

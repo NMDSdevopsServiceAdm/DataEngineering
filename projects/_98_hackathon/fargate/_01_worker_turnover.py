@@ -212,6 +212,8 @@ def main(
         HackCols.split
     )
 
+    train_lf = wUtils.null_late_train_answers(train_lf)
+
     train_sink = utils.sink_to_parquet(
         train_lf, output_path=train_destination, lazy=True
     )

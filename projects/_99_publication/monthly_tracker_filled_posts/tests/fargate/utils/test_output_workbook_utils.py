@@ -13,6 +13,7 @@ import projects._99_publication.unittest_data.polars_pub_test_data as Data
 from projects._99_publication.monthly_tracker_filled_posts.tests import xlsx_support
 from projects._99_publication.unittest_data.image_test_data import make_png
 from utils.column_names.publication_columns import PublicationColumns as Pub
+from utils.column_values.categorical_column_values import PublishedJobGroupLabels
 
 
 class TestGetPublicationDate:
@@ -53,24 +54,27 @@ PUBLICATION_SCHEMA = pl.Schema(
 )
 
 
-class TestPrepareT0ForPublication:
+class TestPrepareFilledPostsForPublication:
     input_schema = PUBLICATION_SCHEMA
     expected_columns = [
         Pub.period,
         Pub.region,
         Pub.main_service,
+        Pub.job_group_and_role,
         Pub.estimated_filled_posts,
-        Pub.cqc_locations,
     ]
 
     @pytest.mark.parametrize(
         "case",
-        [case.as_pytest_param() for case in Data.prepare_t0_for_publication_test_cases],
+        [
+            case.as_pytest_param()
+            for case in Data.prepare_filled_posts_for_publication_test_cases
+        ],
     )
     def test_function_returns_expected_table(self, case):
         input_lf = pl.LazyFrame(case.input_data, self.input_schema, orient="row")
 
-        returned_df = job.prepare_t0_for_publication(input_lf)
+        returned_df = job.prepare_filled_posts_for_publication(input_lf)
 
         assert list(returned_df.columns) == self.expected_columns
         assert returned_df.values.tolist() == [list(r) for r in case.expected_data]
@@ -99,11 +103,31 @@ class TestPreparePercChangeForPublication:
         input_lf = pl.LazyFrame(case.input_data, self.input_schema, orient="row")
 
         returned_df = job.prepare_perc_change_for_publication(
-            input_lf, self.april_column, self.cumulative_column
+            input_lf, self.april_column, self.cumulative_column, include_job_role=False
         )
 
         assert list(returned_df.columns) == self.expected_columns
         assert returned_df.values.tolist() == [list(r) for r in case.expected_data]
+
+    def test_function_adds_job_role_after_main_service_when_requested(self):
+        input_lf = pl.LazyFrame(
+            Data.download_workbook_publication_data[-1:],
+            self.input_schema,
+            orient="row",
+        )
+
+        returned_df = job.prepare_perc_change_for_publication(
+            input_lf, self.april_column, self.cumulative_column, include_job_role=True
+        )
+
+        assert list(returned_df.columns) == [
+            Pub.period,
+            Pub.region,
+            Pub.main_service,
+            Pub.job_group_and_role,
+            Pub.annual_percentage_change,
+            Pub.monthly_percentage_change,
+        ]
 
     def test_function_returns_float64_without_float32_noise(self):
         input_lf = pl.LazyFrame(
@@ -118,29 +142,89 @@ class TestPreparePercChangeForPublication:
         )
 
         returned_df = job.prepare_perc_change_for_publication(
-            input_lf, self.april_column, self.cumulative_column
+            input_lf, self.april_column, self.cumulative_column, include_job_role=False
         )
 
         assert returned_df[Pub.annual_percentage_change].tolist() == [0.1]
         assert returned_df[Pub.monthly_percentage_change].tolist() == [0.012]
 
 
+JOB_ROLE_INDEX = PUBLICATION_SCHEMA.names().index(Pub.job_group_and_role)
+ALL_ROWS = len(Data.download_workbook_publication_data)
+ALL_JOB_ROLES_ROWS = sum(
+    row[JOB_ROLE_INDEX] == PublishedJobGroupLabels.all_job_roles
+    for row in Data.download_workbook_publication_data
+)
+
+
+class TestPrepareLocationCountForPublication:
+    expected_columns = [
+        Pub.period,
+        Pub.region,
+        Pub.main_service,
+        Pub.cqc_locations,
+    ]
+
+    @pytest.mark.parametrize(
+        "case",
+        [
+            case.as_pytest_param()
+            for case in Data.prepare_location_count_for_publication_test_cases
+        ],
+    )
+    def test_function_returns_expected_table(self, case):
+        input_lf = pl.LazyFrame(case.input_data, PUBLICATION_SCHEMA, orient="row")
+
+        returned_df = job.prepare_location_count_for_publication(input_lf)
+
+        assert list(returned_df.columns) == self.expected_columns
+        assert returned_df.values.tolist() == [list(r) for r in case.expected_data]
+
+
 class TestPrepareDownloadTables:
-    def test_function_ignores_job_role_rows(self):
-        all_job_roles_lf = pl.LazyFrame(
-            Data.download_workbook_publication_data, PUBLICATION_SCHEMA, orient="row"
-        )
-        care_worker_lf = all_job_roles_lf.with_columns(
-            pl.lit("Care worker").alias(Pub.job_group_and_role)
-        )
-
-        expected_tables = job.prepare_download_tables(all_job_roles_lf)
-        returned_tables = job.prepare_download_tables(
-            pl.concat([all_job_roles_lf, care_worker_lf])
+    @staticmethod
+    def returned_tables():
+        return job.prepare_download_tables(
+            pl.LazyFrame(
+                Data.download_workbook_publication_data,
+                PUBLICATION_SCHEMA,
+                orient="row",
+            )
         )
 
-        for name, expected_df in expected_tables.items():
-            assert returned_tables[name].equals(expected_df)
+    def test_function_returns_tables_t0_to_t3(self):
+        assert list(self.returned_tables()) == ["T0", "T1", "T2", "T3"]
+
+    @pytest.mark.parametrize("sheet", ["T0", "T1"])
+    def test_filled_posts_tables_include_every_job_role_row(self, sheet):
+        returned_df = self.returned_tables()[sheet]
+
+        assert len(returned_df) == ALL_ROWS
+        assert Pub.job_group_and_role in returned_df.columns
+
+    def test_job_role_follows_main_service_on_t0_and_t1(self):
+        tables = self.returned_tables()
+
+        for sheet in ["T0", "T1"]:
+            columns = list(tables[sheet].columns)
+            assert columns[2:4] == [Pub.main_service, Pub.job_group_and_role]
+
+    @pytest.mark.parametrize("sheet", ["T2", "T3"])
+    def test_location_count_tables_use_only_all_job_roles_rows(self, sheet):
+        returned_df = self.returned_tables()[sheet]
+
+        assert len(returned_df) == ALL_JOB_ROLES_ROWS
+        assert Pub.job_group_and_role not in returned_df.columns
+
+    def test_t0_has_no_location_count(self):
+        assert Pub.cqc_locations not in self.returned_tables()["T0"].columns
+
+    def test_t3_publishes_location_count_percentage_changes(self):
+        returned_df = self.returned_tables()["T3"]
+
+        # second row: April and cumulative location count change
+        assert returned_df.iloc[1][Pub.annual_percentage_change] == 0.065
+        assert returned_df.iloc[1][Pub.monthly_percentage_change] == 0.011
 
 
 class TestGetLatestPeriod:
@@ -155,8 +239,15 @@ class TestGetLatestPeriod:
 
 
 class TestBuildDownloadWorkbook:
-    table_sheets = ["T0", "T1", "T2"]
-    published_rows = len(Data.download_workbook_publication_data)
+    table_sheets = ["T0", "T1", "T2", "T3"]
+    published_rows = {
+        "T0": ALL_ROWS,
+        "T1": ALL_ROWS,
+        "T2": ALL_JOB_ROLES_ROWS,
+        "T3": ALL_JOB_ROLES_ROWS,
+    }
+    # label columns then value columns
+    column_counts = {"T0": (4, 1), "T1": (4, 2), "T2": (3, 1), "T3": (3, 2)}
 
     @staticmethod
     def publication_lf():
@@ -202,6 +293,7 @@ class TestBuildDownloadWorkbook:
             "T0",
             "T1",
             "T2",
+            "T3",
         ]
 
     @pytest.mark.parametrize(
@@ -213,8 +305,8 @@ class TestBuildDownloadWorkbook:
                     Pub.period,
                     Pub.region,
                     Pub.main_service,
+                    Pub.job_group_and_role,
                     Pub.estimated_filled_posts,
-                    Pub.cqc_locations,
                 ],
                 id="T0",
             ),
@@ -224,6 +316,7 @@ class TestBuildDownloadWorkbook:
                     Pub.period,
                     Pub.region,
                     Pub.main_service,
+                    Pub.job_group_and_role,
                     Pub.annual_percentage_change,
                     Pub.monthly_percentage_change,
                 ],
@@ -235,10 +328,20 @@ class TestBuildDownloadWorkbook:
                     Pub.period,
                     Pub.region,
                     Pub.main_service,
+                    Pub.cqc_locations,
+                ],
+                id="T2",
+            ),
+            pytest.param(
+                "T3",
+                [
+                    Pub.period,
+                    Pub.region,
+                    Pub.main_service,
                     Pub.annual_percentage_change,
                     Pub.monthly_percentage_change,
                 ],
-                id="T2",
+                id="T3",
             ),
         ],
     )
@@ -251,7 +354,7 @@ class TestBuildDownloadWorkbook:
         ] == expected_columns
 
     @pytest.mark.parametrize("sheet", table_sheets)
-    def test_table_row_count_matches_input(self, workbook, sheet):
+    def test_table_row_count_matches_expected_rows(self, workbook, sheet):
         worksheet = workbook[sheet]
         first_data_row = self.header_row_number(worksheet) + 1
 
@@ -259,7 +362,7 @@ class TestBuildDownloadWorkbook:
             cell for cell in worksheet["A"][first_data_row - 1 :] if cell.value
         ]
 
-        assert len(data_rows) == self.published_rows
+        assert len(data_rows) == self.published_rows[sheet]
 
     @pytest.mark.parametrize(
         "sheet,title",
@@ -267,6 +370,7 @@ class TestBuildDownloadWorkbook:
             pytest.param("T0", job.T0_TITLE, id="T0"),
             pytest.param("T1", job.T1_TITLE, id="T1"),
             pytest.param("T2", job.T2_TITLE, id="T2"),
+            pytest.param("T3", job.T3_TITLE, id="T3"),
         ],
     )
     def test_table_has_title_subtitle_and_instruction_rows(
@@ -286,16 +390,17 @@ class TestBuildDownloadWorkbook:
         )
 
     @pytest.mark.parametrize(
-        "sheet,expected_values",
-        [("T1", (0.032, 0.005)), ("T2", (0.065, 0.011))],
+        "sheet,first_value_column,expected_values",
+        [("T1", 5, (0.032, 0.005)), ("T3", 4, (0.065, 0.011))],
     )
     def test_percentage_columns_use_0_0_percent_format(
-        self, workbook, sheet, expected_values
+        self, workbook, sheet, first_value_column, expected_values
     ):
         worksheet = workbook[sheet]
         # second data row has numeric annual and monthly changes
         row = self.header_row_number(worksheet) + 2
-        annual, monthly = worksheet.cell(row, 4), worksheet.cell(row, 5)
+        annual = worksheet.cell(row, first_value_column)
+        monthly = worksheet.cell(row, first_value_column + 1)
 
         assert (annual.number_format, monthly.number_format) == ("0.0%", "0.0%")
         assert (annual.value, monthly.value) == expected_values
@@ -339,8 +444,11 @@ class TestBuildDownloadWorkbook:
         worksheet = workbook[sheet]
         header_row = self.header_row_number(worksheet)
 
+        label_count, value_count = self.column_counts[sheet]
+        last_column = chr(ord("A") + label_count + value_count - 1)
+
         assert [table.ref for table in worksheet.tables.values()] == [
-            f"A{header_row}:E{header_row + self.published_rows}"
+            f"A{header_row}:{last_column}{header_row + self.published_rows[sheet]}"
         ]
 
     def test_contents_table_has_no_filter_buttons(self, workbook):
@@ -354,7 +462,8 @@ class TestBuildDownloadWorkbook:
         assert {name: list(workbook[name].tables) for name in self.table_sheets} == {
             "T0": ["t0_filled_posts"],
             "T1": ["t1_filled_posts_perc_change"],
-            "T2": ["t2_location_count_perc_change"],
+            "T2": ["t2_location_count"],
+            "T3": ["t3_location_count_perc_change"],
         }
 
     @pytest.mark.parametrize("sheet", table_sheets)
@@ -371,32 +480,40 @@ class TestBuildDownloadWorkbook:
     def test_label_and_value_columns_are_boxed_separately(self, workbook, sheet):
         worksheet = workbook[sheet]
         first_data_row = self.header_row_number(worksheet) + 1
+        label_count, value_count = self.column_counts[sheet]
         borders = {
             column: (
                 worksheet.cell(first_data_row, column).border.left.style,
                 worksheet.cell(first_data_row, column).border.right.style,
             )
-            for column in range(1, 6)
+            for column in range(1, label_count + value_count + 1)
         }
 
-        assert borders == {
-            1: ("thin", None),
-            2: (None, None),
-            3: (None, "thin"),
-            4: ("thin", None),
-            5: (None, "thin"),
-        }
+        expected = {column: (None, None) for column in borders}
+        expected[1] = ("thin", None)
+        expected[label_count] = (expected[label_count][0], "thin")
+        first_value, last_value = label_count + 1, label_count + value_count
+        expected[first_value] = ("thin", expected[first_value][1])
+        expected[last_value] = (expected[last_value][0], "thin")
+        assert borders == expected
+
+    @staticmethod
+    def column_width(worksheet, column_number):
+        # openpyxl groups adjacent equal-width columns under the first one.
+        for dimension in worksheet.column_dimensions.values():
+            if dimension.min <= column_number <= dimension.max:
+                return dimension.width
 
     def test_value_columns_are_equally_wide_across_tables(self, workbook):
         widths = {
-            name: (
-                workbook[name].column_dimensions["D"].width,
-                workbook[name].column_dimensions["E"].width,
-            )
+            self.column_width(workbook[name], column)
             for name in self.table_sheets
+            for column in range(
+                self.column_counts[name][0] + 1, sum(self.column_counts[name]) + 1
+            )
         }
 
-        assert len(set(widths.values())) == 1
+        assert len(widths) == 1
 
     def test_logo_is_added_to_the_frontpage(self, tmp_path):
         path = tmp_path / "with_logo.xlsx"
