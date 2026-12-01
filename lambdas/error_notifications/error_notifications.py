@@ -9,14 +9,11 @@ import boto3
 
 class JobType(Enum):
     ECS = "ECS"
-    GLUE = "Glue"
 
     @classmethod
     def from_error(cls, error):
         if "StoppedReason" in error:
             return cls.ECS
-        elif "ErrorMessage" in error:
-            return cls.GLUE
         else:
             return None
 
@@ -46,33 +43,6 @@ def ecs_job_failure_message(
         f"{error_json['StoppedReason']} \n\n"
         f"The ECS task was run with the following command: {command}\n\n"
         f"View the run details of the ECS task here: {monitoring_url} \n\n"
-        "View the execution details for the state function here: "
-        f"{execution_details_url} \n"
-    )
-
-
-def glue_job_failure_message(
-    statemachine_name: str, execution_details_url: str, error_json: dict
-) -> str:
-    """Generates a readable failure message from a Glue error.
-
-    Args:
-        statemachine_name (str): the name of the calling state machine
-        execution_details_url (str): the URL of the state machine execution
-        error_json (dict): the error from a JSON
-
-    Returns:
-        str: a failure message with the full details of the failure
-    """
-    job_run_id = error_json["Id"]
-    job_name = error_json["JobName"]
-    monitoring_url = f"https://eu-west-2.console.aws.amazon.com/gluestudio/home?region=eu-west-2#/job/{job_name}/run/{job_run_id}?from=monitoring"
-
-    return (
-        f"Execution of the step function {statemachine_name} has failed. "
-        f"The failure occured on glue job {job_name} with error: \n\n"
-        f"{error_json['ErrorMessage']} \n\n"
-        f"View the run details of the glue job here: {monitoring_url} \n\n"
         "View the execution details for the state function here: "
         f"{execution_details_url} \n"
     )
@@ -123,10 +93,6 @@ def send_sns_notification(
         job_type = JobType.from_error(error_json)
         if job_type == JobType.ECS:
             message = ecs_job_failure_message(
-                statemachine_name, execution_details_url, error_json
-            )
-        elif job_type == JobType.GLUE:
-            message = glue_job_failure_message(
                 statemachine_name, execution_details_url, error_json
             )
         else:
