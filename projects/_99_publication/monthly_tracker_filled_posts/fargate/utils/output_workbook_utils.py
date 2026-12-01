@@ -55,9 +55,6 @@ _THEME_CONFIG: dict = {
 }
 _TABLE_ROW_INDEX: int = 4  # blank row between the sheet description and header
 _TABLE_INSTRUCTIONS = "This sheet contains 1 table."
-_LABEL_COLUMN_WIDTHS: list[int] = [18, 35, 35]  # period, region, main service
-_JOB_ROLE_COLUMN_WIDTH: int = 35
-_VALUE_COLUMN_WIDTH: int = 35
 DOWNLOAD_WORKBOOK_STEM: str = "monthly_tracker_data_download"
 TABLE_NAMES: dict[str, str] = {
     "T0": "t0_filled_posts",
@@ -380,10 +377,13 @@ def _table_column_widths(label_count: int, value_count: int) -> list[int]:
     Returns:
         list[int]: width of each column, in characters.
     """
-    label_widths = _LABEL_COLUMN_WIDTHS + [_JOB_ROLE_COLUMN_WIDTH] * (
-        label_count - len(_LABEL_COLUMN_WIDTHS)
+    LABEL_COLUMN_WIDTHS = [18, 35, 35]  # period, region, main service
+    JOB_ROLE_COLUMN_WIDTH = 35
+    VALUE_COLUMN_WIDTH = 35
+    label_widths = LABEL_COLUMN_WIDTHS + [JOB_ROLE_COLUMN_WIDTH] * (
+        label_count - len(LABEL_COLUMN_WIDTHS)
     )
-    return label_widths + [_VALUE_COLUMN_WIDTH] * value_count
+    return label_widths + [VALUE_COLUMN_WIDTH] * value_count
 
 
 def _table_formatting(
