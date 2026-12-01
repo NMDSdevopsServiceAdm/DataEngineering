@@ -23,7 +23,7 @@ We only archive specific columns in each dataset.
 The `Publication-Assessment` step function starts automatically when the estimates pipeline succeeds, and prepares the run it has just archived.
 Preparation merges the archived job role estimates and metadata, and filters the data to import dates from April six financial years ago onwards, then each quarter up to the start of the previous financial year, then each month for within the previous and current financial years.
 The prepared data is stored per run, partitioned on archive date and run number, so a run can still be published after later runs have been archived.
-The assessment data is then built from the prepared run. This will be used to decide if the data is approved for publication. It holds unfiltered filled post estimates as well as estimates filtered to where external data for benchmarking is available.
+The assessment data is then built from the prepared run. The assessment data is used to decide whether a run is approved for publication. It holds unfiltered filled post estimates as well as estimates filtered to where external data for benchmarking is available.
 It is aggregated into high level groupings by region, service and job role.
 It is partitioned on archive date and run number, so every assessed run is kept. Rebuilding a run replaces that run's partition only.
 The same step fills the assessment workbook from the assessment data and saves `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/`, which the publication crawler excludes.
@@ -42,7 +42,7 @@ Several runs can be approved in a month, so choosing the one to publish is a sep
 Select it with `scripts/update_run_log.sh`, setting `selected_for_publication`.
 Only an approved run archived since the 1st of the month can be selected, and selecting another run moves the selection.
 The script can then start the `Publication-Output` step function with `{"run_number": N}`; otherwise start it by hand with that input.
-It builds an output dataset as well as a data download Excel workbook using the assessment data. The Excel workbook has four tables; T0 to T3.
+It builds an output dataset from the assessment data, then a data download Excel workbook from that output dataset. The Excel workbook has four tables; T0 to T3.
 T0 (filled posts) and T1 (% change in filled posts) hold every job group and role. T2 (location count) and T3 (% change in location count) hold "All job roles" rows only.
 The output dataset and workbook are only built for a selected run, so the step function fails without a `run_number`.
 The data download Excel workbook is saved as `monthly_tracker_data_download_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_03_output_workbook/`, which the publication crawler excludes.
