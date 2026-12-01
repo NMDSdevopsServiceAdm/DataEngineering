@@ -36,6 +36,8 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
+- Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
 - Removed unused PySpark utility functions, schemas and their tests and test data.
 - Updated the archiving and publication guide and tightened the Monthly Tracker workbook guide.
 - Replaced the PySpark CQC ratings job with the Polars version in SfC-Internal, removing the Glue job.
