@@ -16,8 +16,8 @@ RAW_BUCKET_UNRELATED_PATHS = [
     "terraform/modules/fargate-task/iam.tf",
     ".circleci/config.yml",
     "projects/_01_ingest/ascwds/fargate/clean_ascwds_workplace.py",
-    "projects/_01_ingest/ascwds/tests/jobs/test_ingest_ascwds_dataset.py",
-    "projects/_01_ingest/capacity_tracker/jobs/clean_capacity_tracker_care_home_data.py",
+    "projects/_01_ingest/ascwds/tests/fargate/test_ingest_ascwds_dataset.py",
+    "projects/_01_ingest/capacity_tracker/fargate/clean_capacity_tracker_care_home_data.py",
     "projects/_01_ingest/cqc_pir/utils/null_people_directly_employed_outliers.py",
     "projects/_01_ingest/ons_pd/fargate/clean_ons_data.py",
 ]
@@ -167,7 +167,7 @@ class TestGateTriggered:
     def test_returns_false_when_a_different_domains_dir_changed(self):
         # A change under ons_pd should not set capacity_tracker's flag -- the
         # whole point of splitting the raw bucket gate per domain.
-        changed_paths = ["projects/_01_ingest/ons_pd/jobs/ingest_ons_pd.py"]
+        changed_paths = ["projects/_01_ingest/ons_pd/fargate/ingest_ons_pd.py"]
 
         assert job.gate_triggered("raw-bucket-capacity_tracker", changed_paths) is False
 
@@ -175,7 +175,7 @@ class TestGateTriggered:
     def test_returns_false_when_cqc_api_dir_changed(self, domain: str):
         # cqc_api is a sibling ingest domain that never reads the raw bucket --
         # a prefix match here would wrongly widen the trigger set.
-        changed_paths = ["projects/_01_ingest/cqc_api/jobs/ingest_cqc_api.py"]
+        changed_paths = ["projects/_01_ingest/cqc_api/fargate/ingest_cqc_api.py"]
 
         assert job.gate_triggered(f"raw-bucket-{domain}", changed_paths) is False
 
