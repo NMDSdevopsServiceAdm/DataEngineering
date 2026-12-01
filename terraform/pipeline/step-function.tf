@@ -123,9 +123,6 @@ resource "aws_sfn_state_machine" "sf_pipelines" {
     # if needed, create explicitly outside of this resource
     run_crawler_state_machine_arn = aws_sfn_state_machine.run_crawler.arn
 
-    # jobs
-    flatten_cqc_ratings_job_name = module.flatten_cqc_ratings_job.job_name
-
     # crawlers
     ascwds_crawler_name      = module.ascwds_crawler.crawler_name
     ind_cqc_crawler_name     = module.ind_cqc_crawler.crawler_name

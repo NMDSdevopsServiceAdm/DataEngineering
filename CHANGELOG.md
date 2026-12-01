@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added a `catch-up` skill that summarises merged work over a date range for an engineer returning from leave, focused on new and changed shared functions.
+- Added `current_cssr` to the Employment Status merged dataset, with a validation check.
 - Extended the Hackathon Worker Turnover train split to 1 October 2025, with `is_leaver` and `turnover_rate` set to null in the train split from 1 December 2024.
 - Added a "Comp prev publication - JR" sheet to the Monthly Tracker assessment workbook, comparing previous and current publication percentage changes by job role; the existing sheet is now "Comp prev publication - MS".
 - Added imputed hourly pay minus National Living Wage and days sick (straight-line between known values, then carried forward and back) to the Hackathon Worker Turnover job.
@@ -35,6 +36,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Replaced the PySpark CQC ratings job with the Polars version in SfC-Internal, removing the Glue job.
 - The Monthly Tracker data download workbook now shows filled posts and their percentage change (T0, T1) for every job group and role; location counts are on a new T2 and their percentage change on a new T3, both for all job roles only.
 - Updated the SageMaker skill to encourage matplotlib plots in notebooks, asks up front whether the work needs a branch (pushed with an empty commit so its dev environment builds), and trimmed it to what Claude needs.
 - Selected, renamed and ordered the Hackathon Worker Turnover output columns (dropping the rest), and limited every split to rows valid for analysis.
