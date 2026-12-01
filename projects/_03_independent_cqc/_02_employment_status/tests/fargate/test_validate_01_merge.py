@@ -7,7 +7,7 @@ import pytest
 
 import projects._03_independent_cqc._02_employment_status.fargate.validate_01_merge as job
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
-from utils.column_values.categorical_column_values import Region
+from utils.column_values.categorical_column_values import CurrentCSSR, Region
 from utils.column_values.categorical_columns_by_dataset import (
     SLVPrepareCategoricalValues,
 )
@@ -70,6 +70,7 @@ class TestMain:
             {
                 IndCqcColumns.location_id: ["1-001"] * PUBLISHED_ROLE_COUNT,
                 IndCqcColumns.current_region: [Region.london] * PUBLISHED_ROLE_COUNT,
+                IndCqcColumns.current_cssr: [CurrentCSSR.barnet] * PUBLISHED_ROLE_COUNT,
                 IndCqcColumns.published_job_role_label: (
                     SLVPrepareCategoricalValues.published_job_role_labels_column_values.categorical_values
                 ),
