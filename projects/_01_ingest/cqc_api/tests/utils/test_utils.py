@@ -1,11 +1,10 @@
 import unittest
 from io import BytesIO
 
-import boto3
 from botocore.response import StreamingBody
-from botocore.stub import Stubber
 
 import projects._01_ingest.cqc_api.utils.utils as job
+from tests.unit.test_utils import StubberClass, StubberType
 
 
 class ReadManualPostcodeCorrectionsCsvTests(unittest.TestCase):
@@ -30,11 +29,11 @@ class ReadManualPostcodeCorrectionsCsvTests(unittest.TestCase):
 
         expected_params = {"Bucket": "test-bucket", "Key": "my-test/key/"}
 
-        s3_client = boto3.client("s3")
-        with Stubber(s3_client) as stubber:
-            stubber.add_response("get_object", test_response, expected_params)
-            returned_dict = job.read_manual_postcode_corrections_csv_to_dict(
-                "s3://test-bucket/my-test/key/", s3_client
-            )
+        stubber = StubberClass(StubberType.client)
+        stubber.add_response("get_object", test_response, expected_params)
+
+        returned_dict = job.read_manual_postcode_corrections_csv_to_dict(
+            "s3://test-bucket/my-test/key/", stubber.get_s3_client()
+        )
         expected_dict = {"AB12CE": "AB12CD", "EF12GI": "EF12GH"}
         self.assertEqual(returned_dict, expected_dict)
