@@ -36,6 +36,28 @@ class TestJobType(unittest.TestCase):
         self.assertIsNone(job_type)
 
 
+class TestEcsJobFailureMessage(unittest.TestCase):
+    def test_message_contains_task_reason_command_and_monitoring_url(self):
+        error_json = {
+            "ClusterArn": "arn:aws:ecs:eu-west-2:123:cluster/my-cluster",
+            "TaskArn": "arn:aws:ecs:eu-west-2:123:task/my-cluster/abc123",
+            "Containers": [{"Name": "my-container"}],
+            "Overrides": {"ContainerOverrides": [{"Command": ["python", "job.py"]}]},
+            "StoppedReason": "Essential container exited",
+        }
+
+        message = error_notifications.ecs_job_failure_message(
+            "my-state-machine", "https://example.com/execution", error_json
+        )
+
+        assert "my-state-machine" in message
+        assert "ECS task abc123 in cluster my-cluster" in message
+        assert "Essential container exited" in message
+        assert "python job.py" in message
+        assert "tasks/abc123/configuration?selectedContainer=my-container" in message
+        assert "https://example.com/execution" in message
+
+
 class ErrorNotifications(unittest.TestCase):
     def setUp(self) -> None:
         self.sns_client = boto3.client("sns", region_name="eu-west-2")
