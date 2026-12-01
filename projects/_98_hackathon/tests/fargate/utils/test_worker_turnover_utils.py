@@ -200,9 +200,9 @@ class TestAddSplitColumn:
             pytest.param(date(2019, 12, 1), None, id="before_train_start"),
             pytest.param(date(2020, 1, 1), "train", id="train_start"),
             pytest.param(date(2023, 6, 1), "train", id="within_train"),
-            pytest.param(date(2024, 11, 1), "train", id="train_end"),
-            pytest.param(date(2024, 12, 1), None, id="after_train_end"),
-            pytest.param(date(2025, 10, 1), None, id="before_predict"),
+            pytest.param(date(2024, 12, 1), "train", id="late_train"),
+            pytest.param(date(2025, 10, 1), "train", id="train_end"),
+            pytest.param(date(2025, 10, 2), None, id="after_train_end"),
             pytest.param(date(2025, 11, 1), "predict", id="predict_date"),
             pytest.param(date(2025, 12, 1), None, id="after_predict"),
             pytest.param(None, None, id="null_date"),
@@ -226,6 +226,38 @@ class TestAddSplitColumn:
         returned_lf = job.add_split_column(input_lf)
 
         assert returned_lf.collect_schema()[HackCols.split] == pl.Categorical
+
+
+class TestNullLateTrainAnswers:
+    def test_nulls_answers_from_cutoff_date(self):
+        schema = {
+            "snapshot_date": pl.Date,
+            HackCols.is_leaver: pl.Boolean,
+            HackCols.turnover_rate: pl.Float64,
+            "other": pl.Int64,
+        }
+        input_lf = pl.LazyFrame(
+            [
+                (date(2024, 11, 1), True, 0.5, 1),
+                (date(2024, 12, 1), True, 0.5, 2),
+                (date(2025, 10, 1), False, 0.25, 3),
+            ],
+            schema=schema,
+            orient="row",
+        )
+        expected_lf = pl.LazyFrame(
+            [
+                (date(2024, 11, 1), True, 0.5, 1),
+                (date(2024, 12, 1), None, None, 2),
+                (date(2025, 10, 1), None, None, 3),
+            ],
+            schema=schema,
+            orient="row",
+        )
+
+        returned_lf = job.null_late_train_answers(input_lf)
+
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
 class TestAddMainServiceType:
