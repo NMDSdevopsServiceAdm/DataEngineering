@@ -35,6 +35,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Updated the archiving and publication guide and tightened the Monthly Tracker workbook guide.
+- Replaced the PySpark CQC ratings job with the Polars version in SfC-Internal, removing the Glue job.
 - The Monthly Tracker data download workbook now shows filled posts and their percentage change (T0, T1) for every job group and role; location counts are on a new T2 and their percentage change on a new T3, both for all job roles only.
 - Updated the SageMaker skill to encourage matplotlib plots in notebooks, asks up front whether the work needs a branch (pushed with an empty commit so its dev environment builds), and trimmed it to what Claude needs.
 - Selected, renamed and ordered the Hackathon Worker Turnover output columns (dropping the rest), and limited every split to rows valid for analysis.
