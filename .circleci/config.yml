@@ -219,15 +219,8 @@ jobs:
     docker:
       - image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
     resource_class: large
-    environment:
-      SPARK_VERSION: "3.5"       # Required for pydeequ to initialize
     steps:
       - checkout
-      - run:
-          name: Install system packages
-          command: |
-            apt-get update
-            apt-get install -y default-jre-headless
       - restore_cache:
           keys:
             - v1-test-deps-{{ checksum "uv.lock" }}
@@ -250,15 +243,10 @@ jobs:
               echo "Every image installs docker_requirements/requirements.txt, so a change to it must select every target." >&2
               exit 1
             fi
-      # Download the pydeequ dependency and configure.
-      - run:
-            name: Fetch Spark JARs
-            command: uv run python scripts/fetch_spark_dependencies.py
       - save_cache:
           key: v1-test-deps-{{ checksum "uv.lock" }}
           paths:
             - /root/.cache/uv
-            - /root/.ivy2
       - run:
           name: Run unit tests and generate coverage
           command: |
@@ -376,16 +364,10 @@ jobs:
       - persist_to_workspace:
           root: .
           paths:
-            # The workspace is intentionally limited to the Terraform plan file plus dependency folders to reduce CircleCI storage costs
+            # The workspace is intentionally limited to the Terraform plan file plus the lambdas folder to reduce CircleCI storage costs
             # Needed for terraform apply step
             - terraform/pipeline/tfplan
             - lambdas
-            # Needed for deploy-dependencies step
-            - utils
-            - schemas
-            - projects
-            - environment
-            - polars_utils
 
 
   terraform-apply:
@@ -434,40 +416,6 @@ jobs:
             - ./terraform/pipeline/pipeline_resources_bucket_name
             - ./terraform/pipeline/datasets_bucket_name
             - ./terraform/pipeline/raw_bucket_name
-
-  deploy-dependencies:
-    docker:
-      - image: cimg/python:3.11.12
-    resource_class: small
-    steps:
-      - attach_workspace:
-          at: .
-      - aws-cli/setup:
-          role_arn: $AWS_ROLE_ARN
-          region: $AWS_REGION
-      - run:
-          name: package utils, schemas, projects and environment
-          command: |
-            mkdir dependencies && zip -r dependencies/dependencies.zip utils schemas projects environment polars_utils
-      - run:
-          name: Download Deequ jar
-          command: |
-            wget https://repo1.maven.org/maven2/com/amazon/deequ/deequ/2.0.8-spark-3.5/deequ-2.0.8-spark-3.5.jar -O dependencies/deequ-2.0.8-spark-3.5.jar
-      - run:
-          name: Install uv
-          command: pip install -U uv
-      - run:
-          name: Package PyDeequ
-          command: |
-            uv pip install --target ./target pydeequ==1.5.0
-            cd target && zip -r pydeequ-1.5.0.zip pydeequ && cd ..
-            mv target/pydeequ-1.5.0.zip dependencies/pydeequ-1.5.0.zip
-            rm -rf target
-      - run:
-          name: Sync dependencies to S3
-          command: |
-            PIPELINE_RESOURCES=$(cat terraform/pipeline/pipeline_resources_bucket_name)
-            aws s3 sync dependencies "s3://$PIPELINE_RESOURCES/dependencies"
 
   copy-main-data:
     docker:
@@ -726,10 +674,6 @@ job-groups:
           context: prod
           requires:
             - plan-approval
-      - deploy-dependencies:
-          context: prod
-          requires:
-            - terraform-apply
 
 workflows:
   test-plan-approve-and-deploy-to-main:
@@ -819,10 +763,6 @@ workflows:
           filters:
             branches:
               ignore: main
-      - deploy-dependencies:
-          context: non-prod
-          requires:
-            - terraform-apply
       - copy-main-data:
           context: non-prod
           requires:
