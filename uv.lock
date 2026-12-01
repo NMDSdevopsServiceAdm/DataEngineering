@@ -318,9 +318,7 @@ dependencies = [
     { name = "pointblank" },
     { name = "polars" },
     { name = "psutil" },
-    { name = "pydeequ" },
     { name = "pydoclint" },
-    { name = "pyspark" },
     { name = "pyyaml" },
     { name = "ratelimit" },
     { name = "requests" },
@@ -361,9 +359,7 @@ requires-dist = [
     { name = "pointblank", specifier = "==0.26.0" },
     { name = "polars", specifier = "==1.44.1" },
     { name = "psutil", specifier = "==7.2.2" },
-    { name = "pydeequ", specifier = "==1.5.0" },
     { name = "pydoclint", specifier = "==0.6.11" },
-    { name = "pyspark", specifier = "==3.5.4" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "ratelimit", specifier = "==2.2.1" },
     { name = "requests", specifier = "==2.32.5" },
@@ -1133,15 +1129,6 @@ wheels = [
 ]
 
 [[package]]
-name = "py4j"
-version = "0.10.9.7"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1e/f2/b34255180c72c36ff7097f7c2cdca02abcbd89f5eebf7c7c41262a9a0637/py4j-0.10.9.7.tar.gz", hash = "sha256:0b6e5315bb3ada5cf62ac651d107bb2ebc02def3dee9d9548e3baac644ea8dbb", size = 1508234, upload-time = "2022-08-12T22:49:09.792Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/30/a58b32568f1623aaad7db22aa9eafc4c6c194b429ff35bdc55ca2726da47/py4j-0.10.9.7-py2.py3-none-any.whl", hash = "sha256:85defdfd2b2376eb3abf5ca6474b51ab7e0de341c75a02f46dc9b5976f5a5c1b", size = 200481, upload-time = "2022-08-12T22:49:07.05Z" },
-]
-
-[[package]]
 name = "pyarrow"
 version = "21.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1172,19 +1159,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1b/7d/92392ff7815c21062bea51aa7b87d45576f649f16458d78b7cf94b9ab2e6/pycparser-3.0.tar.gz", hash = "sha256:600f49d217304a5902ac3c37e1281c9fe94e4d0489de643a9504c5cdfdfc6b29", size = 103492, upload-time = "2026-01-21T14:26:51.89Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl", hash = "sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992", size = 48172, upload-time = "2026-01-21T14:26:50.693Z" },
-]
-
-[[package]]
-name = "pydeequ"
-version = "1.5.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy" },
-    { name = "pandas" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/03/4a/6388c746fd93dce87a473fe817190498801beb2556a55bce4f020a1e58be/pydeequ-1.5.0.tar.gz", hash = "sha256:81f943e93723bba3258cdfde4641de5cca28e228775c87ad84ee2f74fcdacce8", size = 35522, upload-time = "2025-04-01T20:25:22.469Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/66/ab5c84ec4ab22923addc5d1126231af1a05e767ac29bd13cb4c6a7eb2b1d/pydeequ-1.5.0-py3-none-any.whl", hash = "sha256:1735256c6506ca9ecac9406fce3a0a0ed6bce4daef2fca1abe901d96a4ae3edd", size = 37737, upload-time = "2025-04-01T20:25:21.388Z" },
 ]
 
 [[package]]
@@ -1226,15 +1200,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/9d/58/1f614a84d3295c542
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2d/1a/711e93a7ab6c392e349428ea56e794a3902bb4e0284c1997cff2d7efdbc1/pylint-3.3.8-py3-none-any.whl", hash = "sha256:7ef94aa692a600e82fabdd17102b73fc226758218c97473c7ad67bd4cb905d83", size = 523153, upload-time = "2025-08-09T09:12:54.836Z" },
 ]
-
-[[package]]
-name = "pyspark"
-version = "3.5.4"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "py4j" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/4e/18/6bb8c4e857122fc898f32336cb6e9e98415a7802c2a3738e907b4bd60953/pyspark-3.5.4.tar.gz", hash = "sha256:1c2926d63020902163f58222466adf6f8016f6c43c1f319b8e7a71dbaa05fc51", size = 317313656, upload-time = "2024-12-20T14:34:41.128Z" }
 
 [[package]]
 name = "pytest"

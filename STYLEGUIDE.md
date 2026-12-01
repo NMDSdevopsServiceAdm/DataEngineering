@@ -20,11 +20,9 @@ projects/
 ├── my_project/              # A specific project
 │   ├── _01_ingest/          # A numbered stage or dataset/job
 │   │   ├── fargate/         # Polars jobs and orchestration
-│   │   ├── jobs/            # Spark jobs and orchestration
 │   │   ├── utils/           # Utilities specific to this stage
-│   │   └── tests/           # Unit tests (mirroring jobs/utils structure)
+│   │   └── tests/           # Unit tests (mirroring fargate/utils structure)
 │   │       ├── fargate/
-│   │       ├── jobs/
 │   │       └── utils/
 │   ├── _02_clean/
 │   ├── unittest_data/       # Test data rows and schemas used for unit tests within this project
@@ -41,9 +39,9 @@ projects/
   - **By processing stage/job** (numbering them `_01_ingest`, `_02_clean`, etc.)
 
 Each folder should contain:
-  - `jobs/` / `fargate/`: for job logic (jobs for Spark code and fargate for Polars code)
+  - `fargate/`: for job logic (Polars)
   - `utils/`: for helper functions specific to this job/stage
-  - `tests/`: for corresponding tests (also split into `jobs/` / `fargate/` and `utils/`)
+  - `tests/`: for corresponding tests (also split into `fargate/` and `utils/`)
 
 ### Utility Function Location Rules
 | Function usage scope                              | Location                                                |
@@ -57,7 +55,7 @@ Note: The VS Code extension 'isort' will do this automatically whenever a file i
 
 - Follow standard three-section order:
   1. Standard library imports
-  2. Third-party package imports (e.g. `pandas`, `pyspark`)
+  2. Third-party package imports (e.g. `pandas`, `polars`)
   3. Internal package imports
 - Separate each section with a blank line
 - Alphabetise within each section
@@ -208,6 +206,7 @@ class TestMain:
 | Used by **multiple** jobs/datasets in a project   | `projects/<project>/unittest_data/*.py`                 |
 | Used by **multiple projects**                     | `tests/test_polars_utils_data.py` / `tests/test_polars_utils_schemas.py` |
 
+- When a function keeps every row and existing value and only adds columns, store one list of expected rows and the output schema, and drop the new columns to get the input. If rows are filtered or existing values change, keep separate input and expected data.
 
 
 ## Code reviews
