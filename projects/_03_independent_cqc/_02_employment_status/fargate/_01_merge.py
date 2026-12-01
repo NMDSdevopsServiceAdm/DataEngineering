@@ -44,6 +44,7 @@ metadata_columns = [
     IndCQC.ascwds_filtering_rule,
     IndCQC.estimate_filled_posts_source,
     IndCQC.current_region,
+    IndCQC.current_cssr,
 ]
 
 job_role_estimates_columns = [

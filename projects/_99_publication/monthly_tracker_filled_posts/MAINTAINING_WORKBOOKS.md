@@ -27,7 +27,7 @@ Paths in the table are relative to `projects/_99_publication/monthly_tracker_fil
 
 ## Change the assessment template
 
-The cell map lists every cell the writer fills (`InputRange`) plus the labels, charts and number formats the template must hold. Everything else is fixed in the template. At run time the writer fails if a mapped sheet or fixed label is missing, or if it is asked to write outside the mapped input cells. Chart ranges, slot counts and number formats are checked by the tests only.
+The cell map lists every cell the writer fills (`InputRange`) plus the labels, charts and number formats the template must hold. Everything else is fixed in the template. At run time the writer fails if a mapped sheet or fixed label is missing, or if asked to write outside the mapped input cells. Only the tests check chart ranges, slot counts and number formats.
 
 1. Get a data-scrubbed `.xlsx` from the analyst with the change made in Excel.
 2. Remove document metadata before committing: author names, sensitivity label, printer settings, external links, drawing shapes. Use Excel's Document Inspector ([Microsoft guide](https://support.microsoft.com/en-us/office/remove-hidden-data-and-personal-information-by-inspecting-documents-presentations-or-workbooks-356b7b5d-77af-44fe-a07f-9aa4d085966f)). Don't re-save the file in Excel afterwards, as that restores them. `tests/templates/test_template_package.py` checks each of these.
@@ -41,7 +41,7 @@ Don't write formulas into the template. It has none: the writer writes every val
 
 ## Roll the template slots forward
 
-The template has blank rows provisioned in advance. Constants in `assessment_cell_map.py`: `MONTHLY_SLOTS` (13 rows: the short term sheet, and the chart series span of `Filled posts`), `MEDIUM_TERM_SLOTS` (25) and `LONG_TERM_SLOTS` (34, the long term and no filters sheets, with 3 spare years). The `Filled posts` monthly and annual input ranges (13 rows each) and the blocks of the two `Comp prev publication` sheets (37 rows each) are written out in the cell map, so changing a constant does not resize them.
+The template has blank rows provisioned in advance. Constants in `assessment_cell_map.py`: `MONTHLY_SLOTS` (13: the short term sheet and the chart series span of `Filled posts`), `MEDIUM_TERM_SLOTS` (25) and `LONG_TERM_SLOTS` (34: the long term and no filters sheets, with 3 spare years). The `Filled posts` monthly and annual input ranges (13 rows each) and the `Comp prev publication` blocks (37 rows each) are written out in the cell map, so changing a constant does not resize them.
 
 When the spare slots run out:
 
@@ -102,4 +102,4 @@ A text page and a data table sheet are added differently. The YAML only holds wo
 
 ## Check a change
 
-CircleCI runs the tests on the branch. They don't open Excel: before the first release after a change, check the charts and layout in Excel on a branch run's workbook, found under the S3 folders above in the branch's datasets bucket. A branch has an assessment workbook once `Publication-Assessment` has run for the run. It has a download workbook only after the run is selected and `Publication-Output` started (see the runbook).
+CircleCI runs the tests on the branch but doesn't open Excel. Before the first release after a change, check the charts and layout in Excel on a branch run's workbook, in the S3 folders above in the branch's datasets bucket. The assessment workbook exists once `Publication-Assessment` has run. The download workbook exists only after the run is selected and `Publication-Output` started (see the runbook).
