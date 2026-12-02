@@ -37,6 +37,10 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
+- Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
+- Removed unused PySpark utility functions, schemas and their tests and test data.
+- Updated the archiving and publication guide and tightened the Monthly Tracker workbook guide.
 - Replaced the PySpark CQC ratings job with the Polars version in SfC-Internal, removing the Glue job.
 - The Monthly Tracker data download workbook now shows filled posts and their percentage change (T0, T1) for every job group and role; location counts are on a new T2 and their percentage change on a new T3, both for all job roles only.
 - Updated the SageMaker skill to encourage matplotlib plots in notebooks, asks up front whether the work needs a branch (pushed with an empty commit so its dev environment builds), and trimmed it to what Claude needs.
@@ -55,6 +59,7 @@ All notable changes to this project will be documented in this file.
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
+- Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
 
 ### Fixed
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.

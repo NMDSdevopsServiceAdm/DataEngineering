@@ -9,15 +9,11 @@ Keep responses concise — context is good, extra words are not. Default to shor
 ## Stack
 
 - Python 3.11.
-- Two engines coexist in this repo:
-  - `jobs/` folders — legacy **PySpark**.
-  - `fargate/` folders — **Polars**, the target for all new work.
-- We are mid-migration from PySpark to Polars. Do not introduce new PySpark code unless explicitly asked or working in a file already containing PySpark code. When migrating a function, add a comment on the old PySpark function pointing at its replacement: `# converted to polars -> filepath.py` (see `.github/PULL_REQUEST_TEMPLATE/polars_migration_template.md`).
+- Polars only (`fargate/` folders). There is no PySpark in this repo; don't introduce any.
 - Tests are mid-migration from `unittest` to `pytest`. Write new tests in pytest style (see Testing below). See "Migration & opportunistic upgrade scope" below for how far an upgrade should extend when you're already touching old-format code.
 
 ## Migration & opportunistic upgrade scope
 
-- **PySpark → Polars conversions:** you have free rein to improve the function's name, docstring, and test names/structure as part of the conversion — don't feel bound to preserve old naming just for continuity. See the `polars-migration` skill.
 - **Opportunistic upgrades generally** (unittest → pytest, old docstring style, unclear naming, etc.): scope the upgrade to the smallest unit that contains your actual change, escalating only as far as you've actually touched:
   - Editing one function/method → upgrade just that function's docstring and its corresponding test(s).
   - Editing a whole class → upgrade the whole class (all its methods, docstrings, and its test class).
@@ -55,7 +51,7 @@ Not being on the streaming list above is not a proxy for "will OOM" — a join t
 
 - Expression-based and declarative; avoid `.apply()` unless there's no vectorised alternative.
 - Avoid `.pipe()` — we find it harder to visually trace than a plain linear chain, and it makes it harder to drop in an intermediate `.collect().head()` or print for debugging. Prefer explicit intermediate LazyFrame variables instead (see LazyFrame naming below).
-- Keep basic, simple transformations inline. Only extract into a function when it's genuinely complex, encodes non-obvious business logic, or is worth its own unit tests — not by default. This is a deliberate correction from old PySpark habits in this repo, where almost everything was wrapped in a function regardless of complexity, often making the function longer and harder to follow than the plain code inside it.
+- Keep basic, simple transformations inline. Only extract into a function when it's genuinely complex, encodes non-obvious business logic, or is worth its own unit tests — not by default. Wrapping everything in a function regardless of complexity often makes it longer and harder to follow than the plain code inside it.
 
 ## Functions & constants
 
@@ -72,10 +68,9 @@ Keep the same `<entity>_lf` name for as long as it's still fundamentally the sam
 projects/
 ├── <project>/
 │   ├── _01_ingest/          # numbered pipeline stage
-│   │   ├── jobs/            # PySpark
 │   │   ├── fargate/         # Polars
 │   │   ├── utils/           # helpers used only within this stage
-│   │   └── tests/           # mirrors jobs/fargate/utils
+│   │   └── tests/           # mirrors fargate/utils
 │   ├── utils/               # helpers shared across stages within this project
 │   └── unittest_data/       # test fixtures shared across stages within this project
 └── utils/                   # helpers shared across projects
@@ -108,7 +103,7 @@ Don't add defensive zero-guards by default — upstream steps enforce that relev
 ## Docstrings & naming
 
 - Google-style docstrings (enforced via `pydoclint`, see `pyproject.toml`); document non-obvious performance considerations (e.g. why something is kept lazy, why a collect happens where it does).
-- Docstrings, comments and names describe what the code does *now*, never the code it replaced (no "previously", "as PySpark did", `SPARK_DEDUP`). State the requirement instead and name by purpose (`DEDUP_COLUMNS`). The only exception is the `# converted to polars -> path` pointer on the old PySpark function.
+- Docstrings, comments and names describe what the code does *now*, never the code it replaced (no "previously", "as the old code did", `OLD_DEDUP`). State the requirement instead and name by purpose (`DEDUP_COLUMNS`).
 - Use as few words as possible. When editing a function, re-read its docstring and comments (within the upgrade scope above) and rewrite them as one tight unit rather than appending sentences.
 - `snake_case` for variables/functions, `PascalCase` for classes.
 - Prefer concise, intent-revealing names over long ones that encode full logic or data values. This is a known growth area for the team — naming defaults to more literal, sentence-like names (e.g. `test_function_returns_one_when_this_column_is_one_and_that_column_is_one`). Nudging towards more concise names in review and explain why a shorter name still captures the intent rather than just flagging it as wrong.
