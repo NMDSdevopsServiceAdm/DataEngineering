@@ -23,7 +23,7 @@ class EligibilityTestCase:
     care_home: str
     beds: int | None
     filled_posts: float | None
-    expected: bool
+    expected: bool | None
 
     def as_pytest_param(self):
         return pytest.param(
@@ -34,9 +34,9 @@ class EligibilityTestCase:
 eligibility_cases = [
     EligibilityTestCase("eligible_care_home", CareHome.care_home, 10, 5.0, True),
     EligibilityTestCase("non_care_home", CareHome.not_care_home, 10, 5.0, False),
-    EligibilityTestCase("null_beds", CareHome.care_home, None, 5.0, False),
+    EligibilityTestCase("null_beds", CareHome.care_home, None, 5.0, None),
     EligibilityTestCase("zero_beds", CareHome.care_home, 0, 5.0, False),
-    EligibilityTestCase("null_filled_posts", CareHome.care_home, 10, None, False),
+    EligibilityTestCase("null_filled_posts", CareHome.care_home, 10, None, None),
     EligibilityTestCase("zero_filled_posts", CareHome.care_home, 10, 0.0, False),
 ]
 
@@ -53,16 +53,19 @@ class TestIsEligibleForWinsorization:
             orient="row",
         )
 
-        returned_lf = lf.filter(job.is_eligible_for_winsorization())
+        returned = lf.select(job.is_eligible_for_winsorization()).collect().item()
 
-        assert (returned_lf.collect().height == 1) == expected
+        assert returned == expected
 
     @pytest.mark.parametrize(
-        "care_home, beds, filled_posts, expected",
-        [c.as_pytest_param() for c in eligibility_cases],
+        "care_home, beds, filled_posts",
+        [
+            pytest.param(c.care_home, c.beds, c.filled_posts, id=c.id)
+            for c in eligibility_cases
+        ],
     )
     def test_each_row_is_in_exactly_one_side_of_the_split(
-        self, care_home, beds, filled_posts, expected
+        self, care_home, beds, filled_posts
     ):
         lf = pl.LazyFrame(
             [(care_home, beds, filled_posts)],

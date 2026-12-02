@@ -49,10 +49,11 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     Winsorize ASCWDS filled posts for care home filled posts per bed ratio outliers.
 
     Bed counts are banded and each band's mean ratio gives each location's
-    expected filled posts. Standardised residuals (residual divided by the
-    square root of expected filled posts) outside the percentile cutoffs are
-    outliers, and their filled posts are replaced with the min or max permitted
-    value. Ineligible rows (see `is_eligible_for_winsorization`) are unchanged.
+    expected filled posts. Ratios whose standardised residual (residual divided
+    by the square root of expected filled posts) is within the percentile
+    cutoffs set each band's permitted min and max ratio. Filled posts with a
+    ratio outside that range are replaced with the nearest permitted value.
+    Ineligible rows (see `is_eligible_for_winsorization`) are unchanged.
 
     Eligible and ineligible rows form an exact, null-safe partition of the input.
 
@@ -62,27 +63,26 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     Returns:
         pl.LazyFrame: The input rows with outlier values winsorized.
     """
-    care_homes_lf = input_lf.filter(is_eligible_for_winsorization())
-    ineligible_lf = input_lf.filter(~is_eligible_for_winsorization().fill_null(False))
+    is_eligible = is_eligible_for_winsorization()
+    eligible_lf = input_lf.filter(is_eligible)
+    ineligible_lf = input_lf.filter(~is_eligible.fill_null(False))
 
-    care_homes_lf = calculate_expected_filled_posts_based_on_number_of_beds(
-        care_homes_lf
-    )
+    eligible_lf = calculate_expected_filled_posts_based_on_number_of_beds(eligible_lf)
 
-    care_homes_lf = calculate_filled_post_standardised_residual(care_homes_lf)
+    eligible_lf = calculate_filled_post_standardised_residual(eligible_lf)
 
-    care_homes_lf = calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
-        care_homes_lf,
+    eligible_lf = calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
+        eligible_lf,
         SetValuesForWinsorization.PERCENTAGE_OF_DATA_TO_REMOVE_AS_OUTLIERS,
     )
 
-    care_homes_lf = duplicate_ratios_within_standardised_residual_cutoffs(care_homes_lf)
+    eligible_lf = duplicate_ratios_within_standardised_residual_cutoffs(eligible_lf)
 
-    care_homes_lf = calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
-        care_homes_lf
+    eligible_lf = calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
+        eligible_lf
     )
 
-    winsorized_lf = winsorize_outliers(care_homes_lf)
+    winsorized_lf = winsorize_outliers(eligible_lf)
 
     winsorized_lf = update_filtering_rule(
         winsorized_lf,
@@ -248,8 +248,8 @@ def calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
     """
     Add min and max permitted ratios per bed band.
 
-    Takes the min and max of the non-outlier ratios, widened to at least the
-    values in SetValuesForWinsorization.
+    Takes the min and max of the non-outlier ratios per band. The min is raised
+    to at least 0.75 and the max to at least 5.0.
 
     Args:
         lf (pl.LazyFrame): Contains filled_posts_per_bed_ratio_within_std_resids
