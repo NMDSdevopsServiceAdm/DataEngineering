@@ -1,5 +1,6 @@
 import operator
 from functools import reduce
+from typing import Literal
 
 import polars as pl
 
@@ -213,17 +214,18 @@ def percentage_share_horizontal(
     return lf
 
 
-def null_columns_where_group_share_too_low(
+def null_columns_where_group_share_out_of_range(
     lf: pl.LazyFrame,
     partition_by_columns: list[str],
     total_columns: list[str],
     share_columns: list[str],
     columns_to_null: list[str],
-    maximum_share: float,
+    threshold: float,
+    null_when: Literal["below", "above"],
 ) -> pl.LazyFrame:
     """
     Nulls `columns_to_null` for every row in a group where `share_columns` make
-    up at most `maximum_share` of the group's total.
+    up a share of the group's total that is at or below, or at or above, `threshold`.
 
     Per group, sums `total_columns` across all rows for the total and
     `share_columns` for the numerator. The decision is broadcast to every row of
@@ -242,7 +244,10 @@ def null_columns_where_group_share_too_low(
             include `share_columns`.
         share_columns (list[str]): Columns summed for the numerator.
         columns_to_null (list[str]): Columns to null for flagged groups.
-        maximum_share (float): Largest numerator / total share that is nulled.
+        threshold (float): Share (numerator / total) that groups are compared with.
+        null_when (Literal["below", "above"]): Null groups whose share is
+            less than or equal to (`"below"`) or greater than or equal to
+            (`"above"`) `threshold`.
 
     Returns:
         pl.LazyFrame: The input LazyFrame with `columns_to_null` nulled for
@@ -254,23 +259,24 @@ def null_columns_where_group_share_too_low(
     if not set(share_columns) <= set(total_columns):
         raise ValueError("share_columns must be a subset of total_columns")
 
-    flag_column = "_share_too_low"
+    flag_column = "_share_out_of_range"
 
     group_total = reduce(operator.add, map(pl.col, total_columns)).sum()
     group_share_total = reduce(operator.add, map(pl.col, share_columns)).sum()
+    group_share = group_share_total.over(partition_by_columns) / group_total.over(
+        partition_by_columns
+    )
     partition_is_not_null = pl.all_horizontal(
         [pl.col(c).is_not_null() for c in partition_by_columns]
     )
 
-    share_too_low = partition_is_not_null & (
-        group_share_total.over(partition_by_columns)
-        / group_total.over(partition_by_columns)
-        <= maximum_share
+    share_out_of_range = partition_is_not_null & (
+        group_share <= threshold if null_when == "below" else group_share >= threshold
     )
 
     # Computed once into a flag column, so each `when` below reads it rather than
     # re-evaluating the window expressions for every column.
-    lf = lf.with_columns(share_too_low.alias(flag_column))
+    lf = lf.with_columns(share_out_of_range.alias(flag_column))
     lf = lf.with_columns(
         [
             pl.when(pl.col(flag_column)).then(None).otherwise(pl.col(c)).alias(c)

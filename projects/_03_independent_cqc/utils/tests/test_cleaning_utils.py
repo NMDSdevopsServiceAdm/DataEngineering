@@ -75,15 +75,15 @@ class TestPercentageShareHorizontal:
         )
 
 
-class TestNullColumnsWhereGroupShareTooLow:
+class TestNullColumnsWhereGroupShareOutOfRange:
     @pytest.mark.parametrize(
         "case",
         [
             c.as_pytest_param()
-            for c in Data.null_columns_where_group_share_too_low_test_cases
+            for c in Data.null_columns_where_group_share_out_of_range_test_cases
         ],
     )
-    def test_nulls_columns_only_for_groups_with_low_share(self, case):
+    def test_nulls_columns_only_for_groups_with_share_out_of_range(self, case):
         schema_overrides = {
             **{column: pl.Int64 for column in ["a", "b", "c"]},
             **{column: pl.String for column in ["grp", "period"]},
@@ -93,13 +93,14 @@ class TestNullColumnsWhereGroupShareTooLow:
             case.expected_data, schema_overrides=schema_overrides
         )
 
-        returned_lf = job.null_columns_where_group_share_too_low(
+        returned_lf = job.null_columns_where_group_share_out_of_range(
             input_lf,
             partition_by_columns=case.partition_by_columns,
             total_columns=["a", "b", "c"],
             share_columns=["a", "b"],
             columns_to_null=["a", "b", "c"],
-            maximum_share=0.05,
+            threshold=0.05,
+            null_when=case.null_when,
         )
 
         pl_testing.assert_frame_equal(
@@ -113,11 +114,12 @@ class TestNullColumnsWhereGroupShareTooLow:
         input_lf = pl.LazyFrame({"grp": ["g"], "a": [1], "b": [1]})
 
         with pytest.raises(ValueError, match="subset"):
-            job.null_columns_where_group_share_too_low(
+            job.null_columns_where_group_share_out_of_range(
                 input_lf,
                 partition_by_columns=["grp"],
                 total_columns=["a"],
                 share_columns=["a", "b"],
                 columns_to_null=["a"],
-                maximum_share=0.05,
+                threshold=0.05,
+                null_when="below",
             )

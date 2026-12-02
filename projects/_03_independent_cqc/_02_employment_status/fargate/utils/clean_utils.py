@@ -10,7 +10,6 @@ from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_values.categorical_column_values import EmploymentStatusFilteringRule
 
 LOCATION_PERMANENT_TEMPORARY_RATIO_THRESHOLD = 0.01
-ORG_PERMANENT_TEMPORARY_RATIO_THRESHOLD = 0.05
 
 DEDUP_TO_CLEAN_COUNT_COLUMNS: dict[str, str] = {
     EmpStatus.permanent_count_dedup: EmpStatus.permanent_count_clean,
@@ -121,10 +120,14 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
 
 def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Nulls an org's _clean counts where permanent+temporary is 5% or less of its
-    staff, and updates ascwds_emp_stat_filtering_rule where still 'populated'.
+    Nulls an org's _clean counts where its employment status mix is implausible,
+    and updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    The ratio uses raw counts, not _clean: dedup nulls every row of a workplace
+    An org is nulled where its share of all staff is 32% or more temporary,
+    27% or more bank or pool, 9% or more agency or 14% or more other, or 28% or
+    less permanent.
+
+    Shares use raw counts, not _clean: dedup nulls every row of a workplace
     whose counts are unchanged, so a small stable location would drop out of the
     org total. (location_id, published_job_role_label,
     ascwds_workplace_import_date) is a unique key, so raw counts can't
@@ -138,16 +141,36 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
             flagged orgs.
     """
-    lf = cleaningUtils.null_columns_where_group_share_too_low(
-        lf,
+    maximum_org_shares = {
+        EmpStatus.temporary_count: 0.32,
+        EmpStatus.bank_or_pool_count: 0.27,
+        EmpStatus.agency_count: 0.09,
+        EmpStatus.other_count: 0.14,
+    }
+    minimum_org_permanent_share = 0.28
+
+    org_share_kwargs = dict(
         partition_by_columns=[
             IndCQC.organisation_id,
             IndCQC.ascwds_workplace_import_date,
         ],
         total_columns=RAW_COUNT_COLUMNS,
-        share_columns=[EmpStatus.permanent_count, EmpStatus.temporary_count],
         columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=ORG_PERMANENT_TEMPORARY_RATIO_THRESHOLD,
+    )
+    for count_column, maximum_share in maximum_org_shares.items():
+        lf = cleaningUtils.null_columns_where_group_share_out_of_range(
+            lf,
+            share_columns=[count_column],
+            threshold=maximum_share,
+            null_when="above",
+            **org_share_kwargs,
+        )
+    lf = cleaningUtils.null_columns_where_group_share_out_of_range(
+        lf,
+        share_columns=[EmpStatus.permanent_count],
+        threshold=minimum_org_permanent_share,
+        null_when="below",
+        **org_share_kwargs,
     )
     return filtering_utils.update_filtering_rule(
         lf,
@@ -161,8 +184,8 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
 
 def null_counts_for_low_location_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Nulls a location's _clean counts where permanent+temporary is 1% or less of
-    its staff, and updates ascwds_emp_stat_filtering_rule where still
+    Nulls a location's _clean counts where permanent+temporary is 1% or less
+    of its staff, and updates ascwds_emp_stat_filtering_rule where still
     'populated', so an org-level reason stands if both rules fail.
 
     The ratio uses the _clean counts, so rows already nulled by the org rule
@@ -176,7 +199,7 @@ def null_counts_for_low_location_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
             flagged locations.
     """
-    lf = cleaningUtils.null_columns_where_group_share_too_low(
+    lf = cleaningUtils.null_columns_where_group_share_out_of_range(
         lf,
         partition_by_columns=[
             IndCQC.location_id,
@@ -188,7 +211,8 @@ def null_counts_for_low_location_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
             EmpStatus.temporary_count_clean,
         ],
         columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=LOCATION_PERMANENT_TEMPORARY_RATIO_THRESHOLD,
+        threshold=LOCATION_PERMANENT_TEMPORARY_RATIO_THRESHOLD,
+        null_when="below",
     )
     return filtering_utils.update_filtering_rule(
         lf,
