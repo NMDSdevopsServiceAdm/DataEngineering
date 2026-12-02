@@ -32,8 +32,8 @@ def main(
 ) -> None:
     """Validates the merged coverage dataset, then the monthly coverage dataset.
 
-    The job fails straight after the merged report if the merged validation fails,
-    so the monthly dataset is only validated once the merged dataset passes.
+    `vl.write_reports` raises if a validation fails, so the monthly dataset is only
+    validated once the merged dataset passes.
 
     Args:
         bucket_name (str): the bucket (name only) in which to source the datasets and output the reports to
@@ -43,9 +43,6 @@ def main(
         compare_path (str): path to a dataset to compare against for expected size
         monthly_source_path (str): the monthly coverage dataset path to be validated
         monthly_reports_path (str): the output path to write the monthly coverage reports to
-
-    Raises:
-        AssertionError: if either dataset fails validation
     """
     merged_validation = validate_merged_coverage_data(
         bucket_name, source_path, compare_path
