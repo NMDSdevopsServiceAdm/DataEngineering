@@ -16,24 +16,24 @@ from utils.column_values.categorical_column_values import JobRoleFilteringRule
 # in a chunk of this size.
 pl.Config.set_streaming_chunk_size(50000)
 
-estimates_by_job_role_schema = {
-    IndCQC.id_per_locationid_import_date: pl.UInt32,
-    IndCQC.location_id: CatColType.LocationCatType,
-    IndCQC.cqc_location_import_date: pl.Date,
-    IndCQC.estimate_filled_posts: pl.Float32,
-    IndCQC.estimate_filled_posts_source: CatColType.EstimatesFilledPostSourceEnumType,
-    IndCQC.primary_service_type: CatColType.PrimaryServiceEnumType,
-    IndCQC.registered_manager_names: pl.List(str),
-    IndCQC.ascwds_filled_posts_dedup_clean: pl.Float32,
-    IndCQC.main_job_role_clean_labelled: CatColType.JobRoleCatType,
-    IndCQC.ascwds_job_role_counts: pl.Int16,
-}
+estimates_by_job_role_columns = [
+    IndCQC.id_per_locationid_import_date,
+    IndCQC.location_id,
+    IndCQC.cqc_location_import_date,
+    IndCQC.estimate_filled_posts,
+    IndCQC.estimate_filled_posts_source,
+    IndCQC.primary_service_type,
+    IndCQC.registered_manager_names,
+    IndCQC.ascwds_filled_posts_dedup_clean,
+    IndCQC.main_job_role_clean_labelled,
+    IndCQC.ascwds_job_role_counts,
+]
 
-metadata_columns_to_import_schema = {
-    IndCQC.id_per_locationid_import_date: pl.UInt32,
-    IndCQC.provider_id: CatColType.ProviderCatType,
-    IndCQC.brand_id: CatColType.BrandCatType,
-}
+metadata_columns_to_import = [
+    IndCQC.id_per_locationid_import_date,
+    IndCQC.provider_id,
+    IndCQC.brand_id,
+]
 
 
 def main(
@@ -52,16 +52,12 @@ def main(
     print("Cleaning merged_ind_cqc dataset...")
 
     estimated_job_role_posts_lf = utils.scan_parquet(
-        merged_data_source,
-        schema=estimates_by_job_role_schema,
-        selected_columns=estimates_by_job_role_schema.keys(),
+        merged_data_source, selected_columns=estimates_by_job_role_columns
     )
     print("Merged LazyFrame read in")
 
     merged_metadata_lf = utils.scan_parquet(
-        merged_metadata_source,
-        schema=metadata_columns_to_import_schema,
-        selected_columns=metadata_columns_to_import_schema.keys(),
+        merged_metadata_source, selected_columns=metadata_columns_to_import
     )
     print("Merged Metadata LazyFrame read in")
 

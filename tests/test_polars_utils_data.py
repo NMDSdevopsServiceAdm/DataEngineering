@@ -727,4 +727,18 @@ class ColumnTypesData:
                 pl.Categories("ons_icb_region", namespace="filled_posts")
             ),
         ),
+        CategoricalColumnTypeCase(
+            id="ons_lsoa21_cat_type",
+            actual=CatColType.OnsLsoa21CatType,
+            expected=pl.Categorical(
+                pl.Categories("ons_lsoa21", namespace="filled_posts")
+            ),
+        ),
+        CategoricalColumnTypeCase(
+            id="ons_msoa21_cat_type",
+            actual=CatColType.OnsMsoa21CatType,
+            expected=pl.Categorical(
+                pl.Categories("ons_msoa21", namespace="filled_posts")
+            ),
+        ),
     ]
