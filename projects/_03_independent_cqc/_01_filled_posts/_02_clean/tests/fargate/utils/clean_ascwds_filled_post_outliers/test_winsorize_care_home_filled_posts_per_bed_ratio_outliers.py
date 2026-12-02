@@ -1,8 +1,8 @@
-import unittest
-from unittest.mock import Mock, patch
+from dataclasses import dataclass
 
 import polars as pl
 import polars.testing as pl_testing
+import pytest
 
 from projects._03_independent_cqc._01_filled_posts._02_clean.fargate.utils.clean_ascwds_filled_post_outliers import (
     winsorize_care_home_filled_posts_per_bed_ratio_outliers as job,
@@ -14,110 +14,132 @@ from projects._03_independent_cqc._01_filled_posts.unittest_data.polars_ind_cqc_
     WinsorizeCareHomeFilledPostsPerBedRatioOutliersSchema as Schemas,
 )
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
+from utils.column_values.categorical_column_values import CareHome
 
 
-class WinsorizeCHFilledPostsPerBedRatioOutliersTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.unfiltered_ind_cqc_lf = pl.LazyFrame(
+@dataclass
+class EligibilityTestCase:
+    id: str
+    care_home: str
+    beds: int | None
+    filled_posts: float | None
+    expected: bool
+
+    def as_pytest_param(self):
+        return pytest.param(
+            self.care_home, self.beds, self.filled_posts, self.expected, id=self.id
+        )
+
+
+eligibility_cases = [
+    EligibilityTestCase("eligible_care_home", CareHome.care_home, 10, 5.0, True),
+    EligibilityTestCase("non_care_home", CareHome.not_care_home, 10, 5.0, False),
+    EligibilityTestCase("null_beds", CareHome.care_home, None, 5.0, False),
+    EligibilityTestCase("zero_beds", CareHome.care_home, 0, 5.0, False),
+    EligibilityTestCase("null_filled_posts", CareHome.care_home, 10, None, False),
+    EligibilityTestCase("zero_filled_posts", CareHome.care_home, 10, 0.0, False),
+]
+
+
+class TestIsEligibleForWinsorization:
+    @pytest.mark.parametrize(
+        "care_home, beds, filled_posts, expected",
+        [c.as_pytest_param() for c in eligibility_cases],
+    )
+    def test_returns_expected_flag(self, care_home, beds, filled_posts, expected):
+        lf = pl.LazyFrame(
+            [(care_home, beds, filled_posts)],
+            Schemas.is_eligible_schema,
+            orient="row",
+        )
+
+        returned_lf = lf.filter(job.is_eligible_for_winsorization())
+
+        assert (returned_lf.collect().height == 1) == expected
+
+
+class TestWinsorizeCareHomeFilledPostsPerBedRatioOutliers:
+    def test_schema_unchanged(self):
+        input_lf = pl.LazyFrame(
             Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
         )
 
-        self.returned_filtered_lf = (
-            job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
-                self.unfiltered_ind_cqc_lf
-            )
+        returned_lf = job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
+            input_lf
         )
 
-    def test_returned_filtered_lf_has_same_number_of_rows_as_initial_unfiltered_lf(
-        self,
-    ):
-        self.assertEqual(
-            self.unfiltered_ind_cqc_lf.collect().height,
-            self.returned_filtered_lf.collect().height,
+        assert returned_lf.collect_schema() == input_lf.collect_schema()
+
+    def test_row_count_unchanged_when_unrelated_column_is_null(self):
+        input_lf = pl.LazyFrame(
+            Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
         )
 
-    def test_returned_filtered_lf_has_same_schema_as_initial_unfiltered_lf(
-        self,
-    ):
-        self.assertEqual(
-            self.unfiltered_ind_cqc_lf.collect_schema(),
-            self.returned_filtered_lf.collect_schema(),
+        returned_lf = job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
+            input_lf
         )
+
+        assert returned_lf.collect().height == len(Data.unfiltered_ind_cqc_rows)
+
+    def test_no_duplicate_location_and_import_date_pairs(self):
+        input_lf = pl.LazyFrame(
+            Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
+        )
+
+        returned_lf = job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
+            input_lf
+        )
+
+        keys = [IndCQC.location_id, IndCQC.cqc_location_import_date]
+        assert not returned_lf.collect().select(keys).is_duplicated().any()
+
+    def test_row_with_null_care_home_is_kept_in_ineligible_rows(self):
+        input_lf = pl.LazyFrame(
+            Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
+        )
+
+        returned_lf = job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
+            input_lf
+        )
+
+        null_care_home_rows = returned_lf.filter(
+            pl.col(IndCQC.care_home).is_null()
+        ).collect()
+        assert null_care_home_rows.height == 1
 
     def test_function_returns_expected_values(self):
-        expected_filtered_lf = pl.LazyFrame(
+        input_lf = pl.LazyFrame(
+            Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
+        )
+        expected_lf = pl.LazyFrame(
             Data.expected_care_home_jobs_per_bed_ratio_filtered_rows,
             Schemas.ind_cqc_schema,
             orient="row",
         )
-        returned_data = self.returned_filtered_lf.sort(IndCQC.location_id)
-        expected_data = expected_filtered_lf.sort(IndCQC.location_id)
 
-        pl_testing.assert_frame_equal(expected_data, returned_data)
-
-
-class SetValuesForWinsorizationTests(unittest.TestCase):
-    def test_percentage_of_data_to_remove_as_outliers_value(self):
-        self.assertEqual(
-            job.SetValuesForWinsorization.PERCENTAGE_OF_DATA_TO_REMOVE_AS_OUTLIERS, 0.05
-        )
-
-    def test_minimum_permitted_lower_ratio_cutoff_value(self):
-        self.assertEqual(
-            job.SetValuesForWinsorization.MINIMUM_PERMITTED_LOWER_RATIO_CUTOFF, 0.75
-        )
-
-    def test_minimum_permitted_upper_ratio_cutoff_value(self):
-        self.assertEqual(
-            job.SetValuesForWinsorization.MINIMUM_PERMITTED_UPPER_RATIO_CUTOFF, 5.0
-        )
-
-
-class FilterToCareHomesWithKnownBedsAndFilledPostsTests(unittest.TestCase):
-    def setUp(self) -> None:
-
-        unfiltered_lf = pl.LazyFrame(
-            Data.filter_df_to_care_homes_with_known_beds_and_filled_posts_rows,
-            Schemas.filter_df_to_care_homes_with_known_beds_and_filled_posts_schema,
-            orient="row",
-        )
-        self.returned_lf = job.filter_lf_to_care_homes_with_known_beds_and_filled_posts(
-            unfiltered_lf
-        )
-        self.expected_lf = pl.LazyFrame(
-            Data.expected_filtered_df_to_care_homes_with_known_beds_and_filled_posts_rows,
-            Schemas.filter_df_to_care_homes_with_known_beds_and_filled_posts_schema,
-            orient="row",
-        )
-
-    def test_filtered_lf_matches_expected_dataframe(self):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
-
-
-class SelectDataNotInSubsetTests(unittest.TestCase):
-    def test_function_returns_expected_values(self):
-        lf = pl.LazyFrame(
-            data=Data.select_data_not_in_subset_rows,
-            schema=Schemas.select_data_not_in_subset_schema,
-            orient="row",
-        )
-        subset_lf = pl.LazyFrame(
-            data=Data.subset_rows,
-            schema=Schemas.select_data_not_in_subset_schema,
-            orient="row",
-        )
-
-        returned_lf = job.select_data_not_in_subset(lf, subset_lf)
-        expected_lf = pl.LazyFrame(
-            data=Data.expected_select_data_not_in_subset_rows,
-            schema=Schemas.select_data_not_in_subset_schema,
-            orient="row",
+        returned_lf = job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(
+            input_lf
         )
 
         pl_testing.assert_frame_equal(
-            returned_lf,
-            expected_lf,
+            returned_lf.sort(IndCQC.location_id), expected_lf.sort(IndCQC.location_id)
         )
+
+
+class TestSetValuesForWinsorization:
+    def test_percentage_of_data_to_remove_as_outliers_value(self):
+        assert (
+            job.SetValuesForWinsorization.PERCENTAGE_OF_DATA_TO_REMOVE_AS_OUTLIERS
+            == 0.05
+        )
+
+    def test_minimum_permitted_lower_ratio_cutoff_value(self):
+        assert (
+            job.SetValuesForWinsorization.MINIMUM_PERMITTED_LOWER_RATIO_CUTOFF == 0.75
+        )
+
+    def test_minimum_permitted_upper_ratio_cutoff_value(self):
+        assert job.SetValuesForWinsorization.MINIMUM_PERMITTED_UPPER_RATIO_CUTOFF == 5.0
 
 
 class TestCalculateExpectedFilledPostsBasedOnNumberOfBeds:
@@ -137,165 +159,139 @@ class TestCalculateExpectedFilledPostsBasedOnNumberOfBeds:
             schema=Schemas.expected_calculate_expected_filled_posts_schema,
             orient="row",
         )
-
         pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CalculateFilledPostStandardisedResidualsTests(unittest.TestCase):
-    def setUp(self) -> None:
+class TestCalculateFilledPostStandardisedResidual:
+    def test_returns_residual_divided_by_sqrt_of_expected_filled_posts(self):
         test_lf = pl.LazyFrame(
             Data.calculate_standardised_residuals_rows,
             Schemas.calculate_standardised_residuals_schema,
             orient="row",
         )
-        self.returned_lf = job.calculate_filled_post_standardised_residual(test_lf)
-        self.expected_lf = pl.LazyFrame(
+
+        returned_lf = job.calculate_filled_post_standardised_residual(test_lf)
+
+        expected_lf = pl.LazyFrame(
             Data.expected_calculate_standardised_residuals_rows,
             Schemas.expected_calculate_standardised_residuals_schema,
             orient="row",
         )
-
-    def test_function_returns_expected_values(
-        self,
-    ):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CalculateLowerAndUpperStandardisedResidualCutoffTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.test_lf = pl.LazyFrame(
+class TestCalculateLowerAndUpperStandardisedResidualPercentileCutoffs:
+    def test_adds_percentile_cutoffs_per_primary_service_type(self):
+        test_lf = pl.LazyFrame(
             Data.standardised_residual_percentile_cutoff_rows,
             Schemas.standardised_residual_percentile_cutoff_schema,
             orient="row",
         )
-        self.returned_lf = (
+
+        returned_lf = (
             job.calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
-                self.test_lf,
-                0.4,
+                test_lf, 0.4
             )
         )
-        self.expected_lf = pl.LazyFrame(
+
+        expected_lf = pl.LazyFrame(
             Data.expected_standardised_residual_percentile_cutoff_with_percentiles_rows,
             Schemas.expected_standardised_residual_percentile_cutoff_with_percentiles_schema,
             orient="row",
         )
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
-    def test_function_returns_expected_percentile_values(
-        self,
-    ):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
-
-    def test_raise_error_if_percentage_of_data_to_filter_out_equal_to_one(self):
-        with self.assertRaises(ValueError) as context:
-            job.calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
-                self.test_lf,
-                1.0,
-            )
-
-        self.assertTrue(
-            "Percentage of data to filter out must be less than 1 (equivalent to 100%)"
-            in str(context.exception)
+    @pytest.mark.parametrize("percentage", [1.0, 1.1])
+    def test_raises_error_when_percentage_is_one_or_more(self, percentage):
+        test_lf = pl.LazyFrame(
+            Data.standardised_residual_percentile_cutoff_rows,
+            Schemas.standardised_residual_percentile_cutoff_schema,
+            orient="row",
         )
 
-    def test_function_raises_error_if_percentage_of_data_to_filter_out_greater_than_one(
-        self,
-    ):
-        with self.assertRaises(ValueError) as context:
+        with pytest.raises(
+            ValueError,
+            match=r"Percentage of data to filter out must be less than 1",
+        ):
             job.calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
-                self.test_lf,
-                1.1,
+                test_lf, percentage
             )
 
-        self.assertTrue(
-            "Percentage of data to filter out must be less than 1 (equivalent to 100%)"
-            in str(context.exception)
-        )
 
-
-class DuplicateRatiosWithinStandardisedResidualCutoffsTests(unittest.TestCase):
-    def setUp(self) -> None:
+class TestDuplicateRatiosWithinStandardisedResidualCutoffs:
+    def test_keeps_ratio_only_when_residual_is_within_cutoffs(self):
         test_lf = pl.LazyFrame(
             Data.duplicate_ratios_within_standardised_residual_cutoff_rows,
             Schemas.duplicate_ratios_within_standardised_residual_cutoff_schema,
             orient="row",
         )
-        self.returned_lf = job.duplicate_ratios_within_standardised_residual_cutoffs(
-            test_lf
-        )
 
-        self.expected_lf = pl.LazyFrame(
+        returned_lf = job.duplicate_ratios_within_standardised_residual_cutoffs(test_lf)
+
+        expected_lf = pl.LazyFrame(
             Data.expected_duplicate_ratios_within_standardised_residual_cutoff_rows,
             Schemas.expected_duplicate_ratios_within_standardised_residual_cutoff_schema,
             orient="row",
         )
-
-    def test_function_returns_expected_values(self):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CalculateMinAndMaxPermittedFilledPostPerBedRatiosTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.test_lf = pl.LazyFrame(
+class TestCalculateMinAndMaxPermittedFilledPostsPerBedRatios:
+    def test_returns_min_and_max_ratios_per_band_with_minimum_cutoffs_applied(self):
+        test_lf = pl.LazyFrame(
             Data.min_and_max_permitted_ratios_rows,
             Schemas.min_and_max_permitted_ratios_schema,
             orient="row",
         )
-        self.returned_lf = (
-            job.calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
-                self.test_lf
-            )
+
+        returned_lf = job.calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
+            test_lf
         )
-        self.expected_lf = pl.LazyFrame(
+
+        expected_lf = pl.LazyFrame(
             Data.expected_min_and_max_permitted_ratios_rows,
             Schemas.expected_min_and_max_permitted_ratios_schema,
             orient="row",
         )
-
-    def test_function_returns_expected_values(self):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class WinsorizeOutliersTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.test_lf = pl.LazyFrame(
+class TestWinsorizeOutliers:
+    def test_replaces_outlier_filled_posts_with_min_or_max_permitted_values(self):
+        test_lf = pl.LazyFrame(
             Data.winsorize_outliers_rows,
             Schemas.winsorize_outliers_schema,
             orient="row",
         )
-        self.returned_lf = job.winsorize_outliers(self.test_lf)
 
-        self.expected_lf = pl.LazyFrame(
+        returned_lf = job.winsorize_outliers(test_lf)
+
+        expected_lf = pl.LazyFrame(
             Data.expected_winsorize_outliers_rows,
             Schemas.winsorize_outliers_schema,
             orient="row",
         )
-
-    def test_function_returns_expected_values(self):
-        pl_testing.assert_frame_equal(self.returned_lf, self.expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CombineDataframeTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.care_home_lf = pl.LazyFrame(
+class TestCombineData:
+    def test_returns_all_rows_with_ineligible_columns(self):
+        winsorized_lf = pl.LazyFrame(
             Data.combine_dataframes_care_home_rows,
             Schemas.combine_dataframes_care_home_schema,
             orient="row",
         )
-        self.non_care_home_lf = pl.LazyFrame(
+        ineligible_lf = pl.LazyFrame(
             Data.combine_dataframes_non_care_home_rows,
             Schemas.combine_dataframes_non_care_home_schema,
             orient="row",
         )
-        self.returned_combined_lf = job.combine_data(
-            self.care_home_lf, self.non_care_home_lf
-        )
 
-    def test_function_returns_expected_values(self):
+        returned_lf = job.combine_data(winsorized_lf, ineligible_lf)
+
         expected_lf = pl.LazyFrame(
             Data.expected_combined_dataframes_rows,
             Schemas.expected_combined_dataframes_schema,
             orient="row",
         )
-        pl_testing.assert_frame_equal(
-            self.returned_combined_lf.sort(IndCQC.location_id), expected_lf
-        )
+        pl_testing.assert_frame_equal(returned_lf.sort(IndCQC.location_id), expected_lf)

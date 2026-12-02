@@ -46,37 +46,25 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     input_lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Winsorize ASCWDS filled posts by limiting the values of outliers based on
-    their filled posts per bed ratio.
+    Winsorize ASCWDS filled posts for care home filled posts per bed ratio outliers.
 
-    This function is designed to identify outliers based on the ratio between
-    filled posts and the number of beds at care homes and winsorize those
-    outliers. Winsorization is the process of replacing outliers with a less
-    extreme value. Non-care home data is not included in this particular filter
-    so this part of the dataset will remain unchanged.
+    Bed counts are banded and each band's mean ratio gives each location's
+    expected filled posts. Standardised residuals (residual divided by the
+    square root of expected filled posts) outside the percentile cutoffs are
+    outliers, and their filled posts are replaced with the min or max permitted
+    value. Ineligible rows (see `is_eligible_for_winsorization`) are unchanged.
 
-    Outlier detection - The number of beds at each location are banded into
-    categorical groups and the average 'filled post per bed' ratio in each band
-    is used to determine the 'expected filled posts' for each location. The
-    residuals (the difference between actual and expected filled posts) are
-    calculated, followed by the standardised residuals (residuals divided by the
-    squart root of the filled post figure). The values at the top and bottom end
-    of the standarised residuals are deemed to be outliers. The proportion of
-    data to be identified as outliers is determined by the value of
-    PERCENTAGE_OF_DATA_TO_REMOVE_AS_OUTLIERS.
-
-    Winsorization - Filled post figures deemed outliers will be replaced by less
-    extreme values calculated during the winsorization process.
+    Rows are split by filter rather than anti-join: an anti-join on all columns
+    treats null as unequal, which duplicated rows containing nulls.
 
     Args:
-        input_lf (pl.LazyFrame): The input polars LazyFrame containing merged
-            ASCWDS and CQC data.
+        input_lf (pl.LazyFrame): Merged ASCWDS and CQC data.
 
     Returns:
-        pl.LazyFrame: A polars LazyFrame with outlier values winsorized.
+        pl.LazyFrame: The input rows with outlier values winsorized.
     """
-    care_homes_lf = filter_lf_to_care_homes_with_known_beds_and_filled_posts(input_lf)
-    data_not_relevant_to_filter_lf = select_data_not_in_subset(input_lf, care_homes_lf)
+    care_homes_lf = input_lf.filter(is_eligible_for_winsorization())
+    ineligible_lf = input_lf.filter(~is_eligible_for_winsorization().fill_null(False))
 
     care_homes_lf = calculate_expected_filled_posts_based_on_number_of_beds(
         care_homes_lf
@@ -106,79 +94,39 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
         uncapped_col_name=IndCQC.ascwds_filled_posts_dedup,
     )
 
-    output_lf = combine_data(winsorized_lf, data_not_relevant_to_filter_lf)
+    output_lf = combine_data(winsorized_lf, ineligible_lf)
 
     return output_lf
 
 
-def filter_lf_to_care_homes_with_known_beds_and_filled_posts(
-    lf: pl.LazyFrame,
-) -> pl.LazyFrame:
+def is_eligible_for_winsorization() -> pl.Expr:
     """
-    Filter LazyFrame to care homes with known beds and filled posts.
+    Expression for care homes with at least one bed and one filled post.
 
-    This function filters the dataset to only include care homes with one or
-    more beds and one or more filled posts.
-
-    Args:
-        lf (pl.LazyFrame): A polars LazyFrame of cleaned CQC locations.
+    The `> 0` checks are null-safe: nulls evaluate to null, which filters out.
 
     Returns:
-        pl.LazyFrame: A LazyFrame filtered to care homes with known beds and known
-            filled posts.
+        pl.Expr: True for eligible rows, False or null otherwise.
     """
-    lf = lf.filter(
+    return (
         is_care_home()
-        & pl.col(IndCQC.number_of_beds).is_not_null()
         & (pl.col(IndCQC.number_of_beds) > 0)
-        & pl.col(IndCQC.ascwds_filled_posts_dedup_clean).is_not_null()
         & (pl.col(IndCQC.ascwds_filled_posts_dedup_clean) > 0.0)
     )
-
-    return lf
-
-
-def select_data_not_in_subset(
-    complete_lf: pl.LazyFrame, subset_lf: pl.LazyFrame
-) -> pl.LazyFrame:
-    """
-    Selects rows from the complete LazyFrame that are not present in the subset
-    LazyFrame.
-
-    Args:
-        complete_lf (pl.LazyFrame): The LazyFrame containing all available data.
-        subset_lf (pl.LazyFrame): The LazyFrame containing the subset of data to
-            exclude.
-
-    Returns:
-        pl.LazyFrame: A new LazyFrame containing only the rows from complete_lf
-            that are not in subset_lf.
-    """
-    output_lf = complete_lf.join(
-        subset_lf, on=complete_lf.collect_schema().names(), how="anti"
-    )
-
-    return output_lf
 
 
 def calculate_expected_filled_posts_based_on_number_of_beds(
     lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Calculates the expected number of filled posts based on the number of beds
-    and average filled posts per bed ratio.
-
-    This function calculates the average filled posts per bed ratio for each
-    banded bed count, then calculates the expected number of filled posts for
-    each row by multiplying the number of beds by that average.
+    Add expected filled posts: number of beds times the mean ratio in its band.
 
     Args:
-        lf (pl.LazyFrame): A LazyFrame containing the columns 'number_of_beds',
-            'number_of_beds_banded' and 'filled_posts_per_bed_ratio'.
+        lf (pl.LazyFrame): Contains number_of_beds, number_of_beds_banded and
+            filled_posts_per_bed_ratio.
 
     Returns:
-        pl.LazyFrame: A LazyFrame with the additional column
-        'expected_filled_posts'.
+        pl.LazyFrame: The input with expected_filled_posts added.
     """
     avg_filled_posts_per_bed_ratio = (
         pl.col(IndCQC.filled_posts_per_bed_ratio)
@@ -197,21 +145,14 @@ def calculate_filled_post_standardised_residual(
     lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Calculate the standardised residual for filled posts and adds as a new
-    column.
-
-    This function computes the standardised residual for filled posts by
-    subtracting the expected filled posts from the actual filled posts
-    (residuals) and then dividing by the square root of the expected filled
-    posts. The result is added as a new column.
+    Add standardised residual: (actual - expected) / sqrt(expected) filled posts.
 
     Args:
-        lf (pl.LazyFrame): LazyFrame containing
-            'ascwds_filled_posts_dedup_clean'  and 'expected_filled_posts'.
+        lf (pl.LazyFrame): Contains ascwds_filled_posts_dedup_clean and
+            expected_filled_posts.
 
     Returns:
-        pl.LazyFrame: LazyFrame with the additional calculated
-            'standardised_residual' column.
+        pl.LazyFrame: The input with standardised_residual added.
     """
     lf = lf.with_columns(
         (
@@ -231,28 +172,21 @@ def calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
     percentage_of_data_to_filter_out: float,
 ) -> pl.LazyFrame:
     """
-    Calculates the lower and upper percentile cutoffs for standardised residuals
-    in a LazyFrame and adds them as new columns.
+    Add lower and upper standardised residual percentiles per primary service type.
 
-    Calculates the lower and upper percentile cutoffs for standardised residuals
-    in a LazyFrame. The value entered for the percentage_of_data_to_filter_out
-    will be split into half so that half is applied to the lower extremes and
-    half to the upper extremes. Two columns will be added as a result, one
-    containing the lower percentile of standardised_residual and one containing
-    the upper percentile of standardised_residual.
+    The outlier percentage is split evenly between the lower and upper tails.
 
     Args:
-        lf (pl.LazyFrame): Input LazyFrame.
-        percentage_of_data_to_filter_out (float): Percentage of data to filter out
-            (eg, 0.05 will idenfity 5% of data as outliers).
+        lf (pl.LazyFrame): Contains standardised_residual and
+            primary_service_type.
+        percentage_of_data_to_filter_out (float): Proportion to flag as outliers
+            (0.05 flags the top and bottom 2.5%).
 
     Returns:
-        pl.LazyFrame: A LazyFrame with additional columns for both the lower and
-            upper percentile values for standardised residuals.
+        pl.LazyFrame: The input with lower_percentile and upper_percentile added.
 
     Raises:
-        ValueError: If percentage of data provided is greater than 1 (equivalent
-            to 100%).
+        ValueError: If percentage_of_data_to_filter_out is 1 or more.
     """
     if percentage_of_data_to_filter_out >= 1:
         raise ValueError(
@@ -286,21 +220,15 @@ def duplicate_ratios_within_standardised_residual_cutoffs(
     lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Creates a column with the filled_posts_per_bed_ratio values when the
-    standardised residuals are inside the percentile cutoffs.
-
-    If the standardised_residual value is within the lower and upper percentile
-    cutoffs then the filled_posts_per_bed_ratio value is duplicated into the new
-    filled_posts_per_bed_ratio_within_std_resids column. Otherwise a null value
-    is entered.
+    Add the ratio where the standardised residual is within the cutoffs, else null.
 
     Args:
-        lf (pl.LazyFrame): The input LazyFrame containing
-            filled_posts_per_bed_ratio, standardised residuals and percentiles.
+        lf (pl.LazyFrame): Contains filled_posts_per_bed_ratio,
+            standardised_residual, lower_percentile and upper_percentile.
 
     Returns:
-        pl.LazyFrame: A LazyFrame with column
-            filled_posts_per_bed_ratio_within_std_resids populated.
+        pl.LazyFrame: The input with filled_posts_per_bed_ratio_within_std_resids
+            added.
     """
     lf = lf.with_columns(
         pl.when(
@@ -319,29 +247,18 @@ def calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
     lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Calculates the minimum and maximum permitted filled_posts_per_bed_ratio
-    values and adds them as new columns.
+    Add min and max permitted ratios per bed band.
 
-    Outlier values in the filled_posts_per_bed_ratio_within_std_resids column
-    have been nulled so this function will identify the minumum and maximum
-    permitted ratios. Two columns will be added as a result, one containing the
-    minimum filled_posts_per_bed_ratio and one containing the maximum
-    filled_posts_per_bed_ratio.
-
-    Following investigation with ASCWDS data alongside Capacity Tracker tracker
-    data we were able to validate that the majority of ratios between 0.75 and
-    5.0 were closely matched to each other. However, outside of these ratios the
-    quality of matches decreased significantly. However, for small care homes
-    (lower number of beds) the ratios then to be higher than 0.75 and 5.0 so we
-    are using the standardised residual percentile cutoffs if they come out
-    higher than these minimum permitted ratios.
+    Takes the min and max of the non-outlier ratios, widened to at least the
+    values in SetValuesForWinsorization.
 
     Args:
-        lf (pl.LazyFrame): Input LazyFrame.
+        lf (pl.LazyFrame): Contains filled_posts_per_bed_ratio_within_std_resids
+            and number_of_beds_banded.
 
     Returns:
-        pl.LazyFrame: LazyFrame with additional columns for both the min and max
-            permitted filled_posts_per_bed_ratio.
+        pl.LazyFrame: The input with min_filled_posts_per_bed_ratio and
+            max_filled_posts_per_bed_ratio added.
     """
     min_expr = (
         pl.col(IndCQC.filled_posts_per_bed_ratio_within_std_resids)
@@ -383,20 +300,16 @@ def winsorize_outliers(
     lf: pl.LazyFrame,
 ) -> pl.LazyFrame:
     """
-    Replace ascwds_filled_posts_dedup_clean and filled_posts_per_bed_ratio with
-    min or max permitted values.
-
-    Outliers are detected using the filled_posts_per_bed_ratio. For ratios which
-    fall outside of the minimum or maximum permitted ratios, the
-    ascwds_filled_posts_dedup_clean is recalculated by multiplying the min/max
-    permitted ratio by the number_of_beds. The filled_posts_per_bed_ratio is
-    then winsorized.
+    Replace filled posts for ratios outside the permitted range with the nearest
+    permitted value (permitted ratio times number_of_beds), then recalculate
+    filled_posts_per_bed_ratio.
 
     Args:
-        lf (pl.LazyFrame): Input LazyFrame.
+        lf (pl.LazyFrame): Contains filled_posts_per_bed_ratio, its min and max
+            permitted values, number_of_beds and ascwds_filled_posts_dedup_clean.
 
     Returns:
-        pl.LazyFrame: LazyFrame with outliers winsorized.
+        pl.LazyFrame: The input with outliers winsorized.
     """
     ratio_below_min_condition = pl.col(IndCQC.filled_posts_per_bed_ratio) < pl.col(
         IndCQC.min_filled_posts_per_bed_ratio
@@ -431,27 +344,21 @@ def winsorize_outliers(
 
 
 def combine_data(
-    filtered_care_home_lf: pl.LazyFrame, original_non_care_home_lf: pl.LazyFrame
+    winsorized_lf: pl.LazyFrame, ineligible_lf: pl.LazyFrame
 ) -> pl.LazyFrame:
     """
-    Appends the filtered care home data back with the unfiltered non-care home data.
+    Concatenate winsorized rows with the ineligible rows.
 
-    This job filters care home data only so care home and non-care home data was separated at the start of the job.
-    This function combines the two datasets back together. Only the columns which existed at the start of the job
-    are required in the returned LazyFrame.
+    Winsorized rows are cut back to the columns of `ineligible_lf`, the
+    original input columns.
 
     Args:
-        filtered_care_home_lf (pl.LazyFrame): A LazyFrame containing filtered care home data.
-        original_non_care_home_lf (pl.LazyFrame): A LazyFrame containing the imported non-care home data.
+        winsorized_lf (pl.LazyFrame): Winsorized eligible rows.
+        ineligible_lf (pl.LazyFrame): Rows excluded from winsorization.
 
     Returns:
-        pl.LazyFrame: A new LazyFrame that combines the selected columns from filtered_care_home_df
-        with the original_non_care_home_df.
+        pl.LazyFrame: All rows, with the input columns.
     """
-    care_home_lf = filtered_care_home_lf.select(
-        original_non_care_home_lf.collect_schema().names()
-    )
+    winsorized_lf = winsorized_lf.select(ineligible_lf.collect_schema().names())
 
-    all_locations_lf = pl.concat([original_non_care_home_lf, care_home_lf])
-
-    return all_locations_lf
+    return pl.concat([ineligible_lf, winsorized_lf])
