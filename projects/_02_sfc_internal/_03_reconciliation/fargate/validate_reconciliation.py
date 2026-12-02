@@ -10,7 +10,10 @@ from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
 from utils.column_names.reconciliation_columns import (
     ReconciliationColumns as ReconColumn,
 )
-from utils.column_values.categorical_column_values import SingleSubDescription
+from utils.column_values.categorical_column_values import (
+    SingleSubDescription,
+    Subject,
+)
 
 
 def main(
@@ -43,6 +46,13 @@ def main(
         f"s3://{bucket_name}/{potentials_count_source_path}"
     )
 
+    report_required_columns = [
+        ReconColumn.nmds,
+        ReconColumn.name,
+        ReconColumn.description,
+        ReconColumn.subject,
+    ]
+
     single_and_subs_validation = (
         pb.Validate(
             data=single_and_subs_df,
@@ -51,16 +61,9 @@ def main(
             brief=True,
             actions=GLOBAL_ACTIONS,
         )
-        .col_vals_not_null(
-            [
-                ReconColumn.nmds,
-                ReconColumn.name,
-                ReconColumn.description,
-                ReconColumn.subject,
-            ]
-        )
-        .rows_distinct()
+        .col_vals_not_null(report_required_columns)
         .rows_distinct([ReconColumn.nmds])
+        .col_vals_in_set(ReconColumn.subject, [Subject.single_sub_subject_value])
         .col_vals_in_set(
             ReconColumn.description,
             [
@@ -82,16 +85,9 @@ def main(
             brief=True,
             actions=GLOBAL_ACTIONS,
         )
-        .col_vals_not_null(
-            [
-                ReconColumn.nmds,
-                ReconColumn.name,
-                ReconColumn.description,
-                ReconColumn.subject,
-            ]
-        )
-        .rows_distinct()
+        .col_vals_not_null(report_required_columns)
         .rows_distinct([ReconColumn.nmds])
+        .col_vals_in_set(ReconColumn.subject, [Subject.parent_subject_value])
         .col_vals_regex(ReconColumn.description, build_parents_description_pattern())
         .interrogate()
     )

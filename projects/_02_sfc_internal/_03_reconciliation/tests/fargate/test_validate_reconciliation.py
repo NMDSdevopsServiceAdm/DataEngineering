@@ -7,7 +7,10 @@ import projects._02_sfc_internal._03_reconciliation.fargate.validate_reconciliat
 from utils.column_names.reconciliation_columns import (
     ReconciliationColumns as ReconColumn,
 )
-from utils.column_values.categorical_column_values import SingleSubDescription
+from utils.column_values.categorical_column_values import (
+    SingleSubDescription,
+    Subject,
+)
 
 PATCH_PATH = (
     "projects._02_sfc_internal._03_reconciliation.fargate.validate_reconciliation"
@@ -57,8 +60,10 @@ class TestMain:
         assert validate.method_calls == [
             # singles and subs
             call.col_vals_not_null(NMDS_NAME_DESCRIPTION_SUBJECT),
-            call.rows_distinct(),
             call.rows_distinct([ReconColumn.nmds]),
+            call.col_vals_in_set(
+                ReconColumn.subject, [Subject.single_sub_subject_value]
+            ),
             call.col_vals_in_set(
                 ReconColumn.description,
                 [
@@ -69,8 +74,8 @@ class TestMain:
             call.interrogate(),
             # parents
             call.col_vals_not_null(NMDS_NAME_DESCRIPTION_SUBJECT),
-            call.rows_distinct(),
             call.rows_distinct([ReconColumn.nmds]),
+            call.col_vals_in_set(ReconColumn.subject, [Subject.parent_subject_value]),
             call.col_vals_regex(ReconColumn.description, "pattern"),
             call.interrogate(),
             # potentials count
