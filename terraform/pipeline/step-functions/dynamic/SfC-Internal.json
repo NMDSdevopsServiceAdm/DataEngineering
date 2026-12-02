@@ -102,7 +102,9 @@
                         "--bucket_name", "${dataset_bucket_name}",
                         "--source_path", "domain=02_sfc/dataset=sfc_merged_coverage_data/",
                         "--reports_path", "domain=02_sfc/dataset=sfc_merged_coverage_data_validation/",
-                        "--compare_path", "domain=01_cqc/dataset=locations_04_full_cleaned_registered/"
+                        "--compare_path", "domain=01_cqc/dataset=locations_04_full_cleaned_registered/",
+                        "--monthly_source_path", "domain=02_sfc/dataset=sfc_monthly_coverage_data/",
+                        "--monthly_reports_path", "domain=02_sfc/dataset=sfc_monthly_coverage_data_validation/"
                       ]
                     }
                   ]

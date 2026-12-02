@@ -1,8 +1,10 @@
 import json
-import unittest
+from datetime import date
 from unittest.mock import Mock, call, patch
 
+import pointblank as pb
 import polars as pl
+import pytest
 
 import projects._02_sfc_internal._02_cqc_coverage.fargate.validate_merge_coverage_data as job
 from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_data import (
@@ -18,84 +20,203 @@ PATCH_PATH = (
     "projects._02_sfc_internal._02_cqc_coverage.fargate.validate_merge_coverage_data"
 )
 
+SHARED_ASSERTIONS = {
+    "col_vals_not_null",
+    "col_exists",
+    "col_vals_ge",
+    "col_vals_between",
+    "col_vals_in_set",
+    "specially",
+}
 
-class ValidateMergeCoverageDataTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.source_df = pl.DataFrame(
-            Data.merged_coverage_rows,
-            Schemas.merged_coverage_schema,
-            strict=False,
-            orient="row",
-        )
-        self.compare_df = pl.DataFrame(
-            Data.cqc_locations_rows,
-            Schemas.cqc_locations_schema,
-            strict=False,
-            orient="row",
-        )
 
+def merged_coverage_df() -> pl.DataFrame:
+    return pl.DataFrame(
+        Data.merged_coverage_rows,
+        Schemas.merged_coverage_schema,
+        strict=False,
+        orient="row",
+    )
+
+
+def monthly_coverage_df() -> pl.DataFrame:
+    return merged_coverage_df().filter(
+        pl.col(IndCqcColumns.cqc_location_import_date) == date(2024, 1, 1)
+    )
+
+
+def report_steps(validation: pb.Validate) -> list[dict]:
+    return json.loads(validation.get_json_report())
+
+
+class TestMain:
     @patch(f"{PATCH_PATH}.vl.write_reports")
-    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_validation_runs(
+    @patch(f"{PATCH_PATH}.validate_monthly_coverage_data")
+    @patch(f"{PATCH_PATH}.validate_merged_coverage_data")
+    def test_writes_both_reports_when_validations_pass(
         self,
-        mock_read_parquet: Mock,
-        mock_calculate_expected_size_of_merged_coverage_dataset: Mock,
-        mock_write_reports: Mock,
+        validate_merged_mock: Mock,
+        validate_monthly_mock: Mock,
+        write_reports_mock: Mock,
     ):
-        mock_read_parquet.side_effect = [self.source_df, self.compare_df]
-        mock_calculate_expected_size_of_merged_coverage_dataset.return_value = 4
-        job.main("bucket", "my/dataset/", "my/reports/", "other/dataset/")
+        job.main("bucket", "merged/", "merged_reports/", "cmp/", "month/", "month_rep/")
 
-        mock_read_parquet.assert_has_calls(
-            [
-                call("s3://bucket/my/dataset/", exclude_complex_types=True),
-                call("s3://bucket/other/dataset/"),
-            ]
-        )
-        mock_calculate_expected_size_of_merged_coverage_dataset.assert_called_once()
-        mock_write_reports.assert_called_once()
+        validate_merged_mock.assert_called_once_with("bucket", "merged/", "cmp/")
+        validate_monthly_mock.assert_called_once_with("bucket", "month/", "merged/")
+        assert write_reports_mock.call_args_list == [
+            call(validate_merged_mock.return_value, "bucket", "merged_reports/"),
+            call(validate_monthly_mock.return_value, "bucket", "month_rep/"),
+        ]
 
-    @patch(f"{PATCH_PATH}.vl.write_reports")
-    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_validation_report_includes_expected_validations(
+    @patch(f"{PATCH_PATH}.vl.write_reports", side_effect=AssertionError)
+    @patch(f"{PATCH_PATH}.validate_monthly_coverage_data")
+    @patch(f"{PATCH_PATH}.validate_merged_coverage_data")
+    def test_raises_without_validating_monthly_when_merged_fails(
         self,
-        mock_read_parquet: Mock,
-        mock_calculate_expected_size_of_merged_coverage_dataset: Mock,
-        mock_write_reports: Mock,
+        validate_merged_mock: Mock,
+        validate_monthly_mock: Mock,
+        write_reports_mock: Mock,
     ):
-        mock_read_parquet.side_effect = [self.source_df, self.compare_df]
-        mock_calculate_expected_size_of_merged_coverage_dataset.return_value = 4
-
-        job.main("bucket", "my/dataset/", "my/reports/", "other/dataset/")
-
-        validation_arg = mock_write_reports.call_args[0][0]
-        report_json = json.loads(validation_arg.get_json_report())
-
-        # Extract all assertion types present in the report
-        assertion_types_present = {item["assertion_type"] for item in report_json}
-
-        # Check that key validations were run
-        expected_assertions = {
-            "row_count_match",
-            "col_vals_not_null",
-            "col_exists",
-            "rows_distinct",
-            "col_vals_ge",
-            "col_vals_between",
-            "col_vals_in_set",
-            "specially",
-        }
-
-        for assertion in expected_assertions:
-            self.assertIn(
-                assertion,
-                assertion_types_present,
-                f"{assertion} not found in validation report",
+        with pytest.raises(AssertionError):
+            job.main(
+                "bucket", "merged/", "merged_reports/", "cmp/", "month/", "month_rep/"
             )
 
-    def test_calculate_expected_size_of_merged_coverage_dataset(self):
+        validate_monthly_mock.assert_not_called()
+        write_reports_mock.assert_called_once()
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.validate_monthly_coverage_data")
+    @patch(f"{PATCH_PATH}.validate_merged_coverage_data")
+    def test_raises_when_monthly_fails(
+        self,
+        validate_merged_mock: Mock,
+        validate_monthly_mock: Mock,
+        write_reports_mock: Mock,
+    ):
+        write_reports_mock.side_effect = [None, AssertionError]
+
+        with pytest.raises(AssertionError):
+            job.main(
+                "bucket", "merged/", "merged_reports/", "cmp/", "month/", "month_rep/"
+            )
+
+        assert write_reports_mock.call_count == 2
+
+
+class TestValidateMergedCoverageData:
+    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_validation_includes_expected_checks(
+        self, read_parquet_mock: Mock, expected_size_mock: Mock
+    ):
+        read_parquet_mock.side_effect = [merged_coverage_df(), pl.DataFrame()]
+        expected_size_mock.return_value = 4
+
+        validation = job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
+
+        assertions = {step["assertion_type"] for step in report_steps(validation)}
+        assert assertions >= SHARED_ASSERTIONS | {"row_count_match", "rows_distinct"}
+
+    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_reads_source_and_compare_datasets(
+        self, read_parquet_mock: Mock, expected_size_mock: Mock
+    ):
+        read_parquet_mock.side_effect = [merged_coverage_df(), pl.DataFrame()]
+        expected_size_mock.return_value = 4
+
+        job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
+
+        assert read_parquet_mock.call_args_list == [
+            call("s3://bucket/my/dataset/", exclude_complex_types=True),
+            call("s3://bucket/cmp/"),
+        ]
+
+    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_rows_distinct_on_location_and_import_date(
+        self, read_parquet_mock: Mock, expected_size_mock: Mock
+    ):
+        read_parquet_mock.side_effect = [merged_coverage_df(), pl.DataFrame()]
+        expected_size_mock.return_value = 4
+
+        validation = job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
+
+        distinct_step = report_steps(validation)[1]
+        assert distinct_step["assertion_type"] == "rows_distinct"
+        assert distinct_step["column"] == [
+            IndCqcColumns.location_id,
+            IndCqcColumns.cqc_location_import_date,
+        ]
+
+
+class TestValidateMonthlyCoverageData:
+    @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_validation_includes_expected_checks(
+        self, read_parquet_mock: Mock, count_rows_mock: Mock
+    ):
+        read_parquet_mock.return_value = monthly_coverage_df()
+
+        validation = job.validate_monthly_coverage_data("bucket", "month/", "merged/")
+
+        assertions = {step["assertion_type"] for step in report_steps(validation)}
+        assert assertions >= SHARED_ASSERTIONS | {"row_count_match", "rows_distinct"}
+
+    @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_counts_merged_rows_on_the_monthly_import_date(
+        self, read_parquet_mock: Mock, count_rows_mock: Mock
+    ):
+        read_parquet_mock.return_value = monthly_coverage_df()
+
+        job.validate_monthly_coverage_data("bucket", "month/", "merged/")
+
+        read_parquet_mock.assert_called_once_with(
+            "s3://bucket/month/", exclude_complex_types=True
+        )
+        count_rows_mock.assert_called_once_with("s3://bucket/merged/", date(2024, 1, 1))
+
+    @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_rows_distinct_on_location_id(
+        self, read_parquet_mock: Mock, count_rows_mock: Mock
+    ):
+        read_parquet_mock.return_value = monthly_coverage_df()
+
+        validation = job.validate_monthly_coverage_data("bucket", "month/", "merged/")
+
+        distinct_step = report_steps(validation)[2]
+        assert distinct_step["assertion_type"] == "rows_distinct"
+        assert distinct_step["column"] == [IndCqcColumns.location_id]
+
+
+class TestCountRowsOnImportDate:
+    @pytest.mark.parametrize(
+        "import_date, expected_count",
+        [
+            pytest.param(date(2024, 1, 1), 2, id="counts_rows_on_date"),
+            pytest.param(date(2024, 3, 1), 0, id="zero_when_date_absent"),
+        ],
+    )
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_returns_row_count_for_import_date(
+        self, scan_parquet_mock: Mock, import_date, expected_count
+    ):
+        scan_parquet_mock.return_value = merged_coverage_df().lazy()
+
+        result = job.count_rows_on_import_date("s3://bucket/merged/", import_date)
+
+        assert result == expected_count
+        scan_parquet_mock.assert_called_once_with(
+            "s3://bucket/merged/",
+            selected_columns=[IndCqcColumns.cqc_location_import_date],
+        )
+
+
+class TestCalculateExpectedSizeOfMergedCoverageDataset:
+    def test_returns_expected_row_count(self):
         schema = pl.Schema(
             [
                 (IndCqcColumns.location_id, pl.String()),
@@ -108,7 +229,6 @@ class ValidateMergeCoverageDataTests(unittest.TestCase):
                 (Keys.day, pl.Int32()),
             ]
         )
-
         input_df = pl.DataFrame(
             data=Data.calculate_expected_size_rows,
             schema=schema,
@@ -117,8 +237,4 @@ class ValidateMergeCoverageDataTests(unittest.TestCase):
 
         result = job.calculate_expected_size_of_merged_coverage_dataset(input_df)
 
-        self.assertEqual(result, Data.expected_row_count)
-
-
-if __name__ == "__main__":
-    unittest.main(warnings="ignore")
+        assert result == Data.expected_row_count
