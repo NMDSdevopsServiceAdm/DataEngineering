@@ -60,7 +60,7 @@ All notable changes to this project will be documented in this file.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
 - Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
-- Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates jobs, and moved the provider, brand, LSOA and MSOA casts into the CQC locations clean job.
+- Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates jobs, and moved the provider, brand, LSOA and MSOA casts into the CQC locations and providers clean jobs.
 
 ### Fixed
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.
