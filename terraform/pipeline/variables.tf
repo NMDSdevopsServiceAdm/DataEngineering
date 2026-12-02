@@ -1,18 +1,3 @@
-variable "aws_access_key" {
-  description = "Access key for AWS - find this in IAM"
-  type        = string
-  default     = ""
-  sensitive   = true
-  ephemeral   = true
-}
-variable "aws_secret_key" {
-  description = "Secret key for AWS - displayed when IAM user is created"
-  type        = string
-  default     = ""
-  sensitive   = true
-  ephemeral   = true
-}
-
 variable "commit_sha" {
   type        = string
   description = "Commit sha of the code being deployed, recorded in the archive run log"

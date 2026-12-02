@@ -55,9 +55,6 @@ commands:
       - run:
           name: Initialise terraform
           command: |
-            # UNSET old keys to force AWS CLI to use OIDC
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             . /tmp/sanitised_branch.env
             cd terraform/pipeline
             terraform init -input=false -backend-config=../${AWS_ENV}.s3.tfbackend
@@ -97,11 +94,6 @@ jobs:
       - run:
           name: Select bake targets
           command: |
-            # UNSET old keys to force botocore to use OIDC. Without this it
-            # authenticates with the context's static keys, which reach a
-            # different account and report every repository as missing.
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             # botocore assumes the role from these directly, so this job doesn't
             # need the aws-cli orb just to read one ECR tag.
             echo "$CIRCLE_OIDC_TOKEN_V2" > /tmp/oidc-token
@@ -206,9 +198,6 @@ jobs:
       - run:
           name: Build Docker Images
           command: |
-            # UNSET old keys to force AWS CLI to use OIDC
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             echo "Rebuilding lambdas and pushing to ECR."
             . /tmp/sanitised_branch.env
             # No target list (main, or an absent file) means build everything.
@@ -354,8 +343,6 @@ jobs:
       - run:
           name: terraform plan
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             cd terraform/pipeline
             export TF_VAR_commit_sha="$CIRCLE_SHA1"
             terraform plan -out tfplan
@@ -385,29 +372,21 @@ jobs:
       - run:
           name: terraform apply
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             cd terraform/pipeline
             terraform apply -auto-approve tfplan
       - run:
           name: save pipeline resources bucket name
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             cd terraform/pipeline
             echo $(terraform output --raw pipeline_resources_bucket_name) > pipeline_resources_bucket_name
       - run:
           name: save datasets bucket name
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             cd terraform/pipeline
             echo $(terraform output --raw datasets_bucket_name) > datasets_bucket_name
       - run:
           name: save raw bucket name
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             cd terraform/pipeline
             echo $(terraform output --raw raw_bucket_name) > raw_bucket_name
       - persist_to_workspace:
@@ -430,8 +409,6 @@ jobs:
       - run:
           name: Setup Environment Variables
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             echo 'export BRANCH_DATASET_BUCKET=$(cat terraform/pipeline/datasets_bucket_name)' >> "$BASH_ENV"
             echo 'export BRANCH_RESOURCES_BUCKET=$(cat terraform/pipeline/pipeline_resources_bucket_name)' >> "$BASH_ENV"
             echo 'export BRANCH_RAW_BUCKET=$(cat terraform/pipeline/raw_bucket_name)' >> "$BASH_ENV"
@@ -538,8 +515,6 @@ jobs:
       - run:
           name: force-stop running ECS tasks and Glue crawlers before destroy
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             # No TTY here, and AWS CLI v2's pager hangs without one.
             export AWS_PAGER=""
             . /tmp/sanitised_branch.env
@@ -585,8 +560,6 @@ jobs:
       - run:
           name: terraform destroy
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             . /tmp/sanitised_branch.env
             # --- Safeguard to never destroy main ---
             if [ "$SANITISED_CIRCLE_BRANCH" = "main" ]; then
@@ -603,8 +576,6 @@ jobs:
       - run:
           name: delete workspace
           command: |
-            unset AWS_ACCESS_KEY_ID
-            unset AWS_SECRET_ACCESS_KEY
             . /tmp/sanitised_branch.env
             cd terraform/pipeline
             terraform workspace select default
