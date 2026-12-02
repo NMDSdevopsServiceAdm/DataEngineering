@@ -22,20 +22,18 @@ def main(
     parents_reports_path: str,
     potentials_count_reports_path: str,
 ) -> None:
-    """Validates the three reconciliation outputs and writes a report for each.
+    """Validates the three reconciliation outputs, writing a report for each.
 
-    The outputs are small manual-review reports, so they are read eagerly.
+    The outputs are small, so they are read eagerly.
 
     Args:
         bucket_name (str): Bucket (name only) holding the datasets and reports.
         single_and_subs_source_path (str): Path of the singles and subs report.
         parents_source_path (str): Path of the parents report.
         potentials_count_source_path (str): Path of the potentials count.
-        single_and_subs_reports_path (str): Path to write the singles and subs
-            validation reports to.
-        parents_reports_path (str): Path to write the parents validation reports to.
-        potentials_count_reports_path (str): Path to write the potentials count
-            validation reports to.
+        single_and_subs_reports_path (str): Path for the singles and subs reports.
+        parents_reports_path (str): Path for the parents reports.
+        potentials_count_reports_path (str): Path for the potentials count reports.
     """
     single_and_subs_df = utils.read_parquet(
         f"s3://{bucket_name}/{single_and_subs_source_path}"
@@ -117,14 +115,13 @@ def main(
 
 
 def build_parents_description_pattern() -> str:
-    """Builds a regex matching every Description the parents report can contain.
+    """Builds a regex matching every valid parents report Description.
 
     A Description is one or more of the new, old and missing-or-incorrect segments,
-    in that order. Each segment is a label followed by comma-separated NMDS IDs, and
-    is followed by a single space.
+    in that order. Each is a label then comma-separated NMDS IDs, plus a trailing space.
 
     Returns:
-        str: A full-match regex with one alternative per segment combination.
+        str: Full-match regex with one alternative per segment combination.
     """
     segment_labels = [
         ReconColumn.new_potential_subs,
