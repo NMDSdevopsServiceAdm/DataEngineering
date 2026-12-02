@@ -57,6 +57,25 @@ class TestIsEligibleForWinsorization:
 
         assert (returned_lf.collect().height == 1) == expected
 
+    @pytest.mark.parametrize(
+        "care_home, beds, filled_posts, expected",
+        [c.as_pytest_param() for c in eligibility_cases],
+    )
+    def test_each_row_is_in_exactly_one_side_of_the_split(
+        self, care_home, beds, filled_posts, expected
+    ):
+        lf = pl.LazyFrame(
+            [(care_home, beds, filled_posts)],
+            Schemas.is_eligible_schema,
+            orient="row",
+        )
+        eligible = job.is_eligible_for_winsorization()
+
+        eligible_height = lf.filter(eligible).collect().height
+        ineligible_height = lf.filter(~eligible.fill_null(False)).collect().height
+
+        assert eligible_height + ineligible_height == 1
+
 
 class TestWinsorizeCareHomeFilledPostsPerBedRatioOutliers:
     def test_schema_unchanged(self):

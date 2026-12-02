@@ -54,8 +54,7 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     outliers, and their filled posts are replaced with the min or max permitted
     value. Ineligible rows (see `is_eligible_for_winsorization`) are unchanged.
 
-    Rows are split by filter rather than anti-join: an anti-join on all columns
-    treats null as unequal, which duplicated rows containing nulls.
+    Eligible and ineligible rows form an exact, null-safe partition of the input.
 
     Args:
         input_lf (pl.LazyFrame): Merged ASCWDS and CQC data.
