@@ -37,6 +37,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Standardised CQC rating labels in the Flatten CQC Ratings job (ignoring case and extra spaces), set "Regulations met" and "Not all regulations met" to null, and made the job fail before writing if any rating column holds an unknown label.
 - Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
 - Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
 - Removed unused PySpark utility functions, schemas and their tests and test data.

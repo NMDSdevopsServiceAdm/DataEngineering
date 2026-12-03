@@ -927,6 +927,15 @@ class FlattenCQCRatings:
         ("1-12345678901", "Homecare Assessment", _long_location_id_hash),
     ]
 
+    # Real labels, as the job raises on any label outside the known ratings.
+    _main_key_questions = [
+        _kq("Safe", "Outstanding"),
+        _kq("Well-led", "Good"),
+        _kq("Caring", "Requires improvement"),
+        _kq("Responsive", "Inadequate"),
+        _kq("Effective", "Good"),
+    ]
+
     # fmt: off
     main_snapshot_rows = [
         ("1-001", "Registered", "Social Care Org"),
@@ -935,10 +944,14 @@ class FlattenCQCRatings:
     ]
 
     main_delta_rows = [
-        ("1-001", "20240101", _current_ratings("1-001", _all_key_questions)[2], [_historic_entry("2023-01-01", _all_key_questions)], [_asg_entry("2024-01-01 00:00:00", "AP1", [_asg_kq("Safe")])]),
+        ("1-001", "20240101", _current_ratings("1-001", _main_key_questions)[2], [_historic_entry("2023-01-01", _main_key_questions)], [_asg_entry("2024-01-01 00:00:00", "AP1", [_asg_kq("Safe")])]),
         ("1-001", "20230101", _current_ratings("1-001", _short_key_questions)[2], [], []),  # older import - excluded
-        ("1-002", "20240101", _current_ratings("1-002", _all_key_questions)[2], [], []),
-        ("1-003", "20240101", _current_ratings("1-003", _all_key_questions)[2], [], []),
+        ("1-002", "20240101", _current_ratings("1-002", _main_key_questions)[2], [], []),
+        ("1-003", "20240101", _current_ratings("1-003", _main_key_questions)[2], [], []),
+    ]
+
+    main_unknown_rating_delta_rows = [
+        ("1-001", "20240101", _current_ratings("1-001", [_kq("Safe", "Excellent")])[2], [], []),
     ]
 
     main_ascwds_workplace_rows = [
@@ -950,10 +963,10 @@ class FlattenCQCRatings:
     # only has current ratings of registered 1-001 that are in ASC-WDS.
     # fmt: off
     expected_main_standard_rows = [
-        ("1-001", "Registered", date(2023, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Historic", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "3cdf1bbeade96b09f699"),
+        ("1-001", "Registered", date(2023, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Historic", "Good", "Outstanding", "Good", "Requires improvement", "Inadequate", "Good", 4, 3, 2, 1, 3, 13, "3cdf1bbeade96b09f699"),
         ("1-001", "Registered", date(2024, 1, 1), "AP1", "Care Home Assessment", "2024-01-02", "Assessed", "Care Homes", "assessment.ratings.asg_ratings", "SAF", 1, "Current", "Good", "Good", None, None, None, None, 3, 0, 0, 0, 0, 3, "3cdf1bbeade96b09f699"),
-        ("1-001", "Registered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Current", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "3cdf1bbeade96b09f699"),
-        ("1-003", "Deregistered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 1, "Current", "Good", "safe_rating", "well_led_rating", "caring_rating", "responsive_rating", "effective_rating", 0, 0, 0, 0, 0, 0, "8ac02d9dcd1938ae962b"),
+        ("1-001", "Registered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 0, "Current", "Good", "Outstanding", "Good", "Requires improvement", "Inadequate", "Good", 4, 3, 2, 1, 3, 13, "3cdf1bbeade96b09f699"),
+        ("1-003", "Deregistered", date(2024, 1, 1), None, None, None, None, None, None, "Pre SAF", 1, "Current", "Good", "Outstanding", "Good", "Requires improvement", "Inadequate", "Good", 4, 3, 2, 1, 3, 13, "8ac02d9dcd1938ae962b"),
     ]
     # fmt: on
 
@@ -1000,6 +1013,8 @@ class FlattenCQCRatings:
         ),
         _formatted_ratings_row("1-005", ("No Approved Rating",) * 6),
         _formatted_ratings_row("1-006", ("",) * 6),
+        _formatted_ratings_row("1-007", ("Regulations met",) * 6),
+        _formatted_ratings_row("1-008", ("Not all regulations met",) * 6),
     ]
     expected_recode_unknown_codes_unknown_label_rows = [
         _formatted_ratings_row("1-001", (None,) * 6),
@@ -1008,6 +1023,30 @@ class FlattenCQCRatings:
         _formatted_ratings_row("1-004", (None,) * 6),
         _formatted_ratings_row("1-005", (None,) * 6),
         _formatted_ratings_row("1-006", (None,) * 6),
+        _formatted_ratings_row("1-007", (None,) * 6),
+        _formatted_ratings_row("1-008", (None,) * 6),
+    ]
+
+    recode_unknown_codes_variant_rows = [
+        _formatted_ratings_row(
+            "1-001",
+            (
+                "OUTSTANDING",
+                "  GOOD ",
+                "Requires Improvement",
+                "inadequate",
+                "good",
+                " Good",
+            ),
+        ),
+    ]
+    expected_recode_unknown_codes_variant_rows = [
+        _formatted_ratings_row("1-001", _valid_ratings),
+    ]
+
+    # Unexpected labels are left for raise_on_unknown_ratings.
+    recode_unknown_codes_unexpected_label_rows = [
+        _formatted_ratings_row("1-001", ("Excellent",) * 6),
     ]
 
     recode_unknown_codes_null_ratings_rows = [
@@ -1103,6 +1142,31 @@ class FlattenCQCRatings:
             (4, 3, 2, 1, 3, 3),
             12,
         ),
+    ]
+
+    add_numerical_ratings_extra_spaces_rows = [
+        ("1-001", *((" Requires   improvement ",) * 6)),
+    ]
+    expected_add_numerical_ratings_extra_spaces_rows = [
+        _numerical_ratings_row(
+            "1-001", (" Requires   improvement ",) * 6, (2,) * 6, 10
+        ),
+    ]
+
+    raise_on_unknown_ratings_known_rows = [
+        _formatted_ratings_row("1-001", _valid_ratings),
+        _formatted_ratings_row("1-002", (None,) * 6),
+    ]
+
+    raise_on_unknown_ratings_unknown_rows = [
+        _formatted_ratings_row("1-001", ("Excellent", "Good", None, None, None, None)),
+        _formatted_ratings_row("1-002", (None, None, None, None, None, "Regulations met")),
+        _formatted_ratings_row("1-003", ("Excellent",) * 6),
+    ]
+
+    # Case variants fail: recode must have canonicalised them already.
+    raise_on_unknown_ratings_case_variant_rows = [
+        _formatted_ratings_row("1-001", ("Requires Improvement",) * 6),
     ]
 
     add_numerical_ratings_null_rows = [
