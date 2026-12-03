@@ -62,7 +62,7 @@ All notable changes to this project will be documented in this file.
 - Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
 
 ### Fixed
-- Fixed the latest CQC rating flag so "Current" wins over "Historic" when rating and assessment dates tie, and copied the CQC latest snapshot and API delta datasets to branch buckets in CircleCI for the Flatten CQC Ratings job.
+- Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates, and copied the datasets Flatten CQC Ratings needs to branch buckets in CircleCI.
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.
 
