@@ -1393,6 +1393,8 @@ class WinsorizeCareHomeFilledPostsPerBedRatioOutliersData:
         ("42", date(2023, 1, 1), "Y", PrimaryServiceType.care_home_only, None, None, 42.0, 42.0, 42.0, None, AscwdsFilteringRule.populated),
         ("43", date(2023, 1, 1), "N", PrimaryServiceType.non_residential, 25, 6.0, 43.0, 43.0, 43.0, 0.92, AscwdsFilteringRule.populated),
         ("44", date(2023, 1, 1), "N", PrimaryServiceType.non_residential, None, None, 44.0, 44.0, 44.0, None, AscwdsFilteringRule.populated),
+        ("45", date(2023, 1, 1), "Y", PrimaryServiceType.care_home_with_nursing, 60, 8.0, None, 54.0, 54.0, 0.9, AscwdsFilteringRule.populated),
+        ("46", date(2023, 1, 1), None, PrimaryServiceType.non_residential, 30, 5.0, 46.0, 46.0, 46.0, 1.5, AscwdsFilteringRule.populated),
     ] # fmt: skip
 
     expected_care_home_jobs_per_bed_ratio_filtered_rows = [
@@ -1440,46 +1442,9 @@ class WinsorizeCareHomeFilledPostsPerBedRatioOutliersData:
         ("42", date(2023, 1, 1), "Y", PrimaryServiceType.care_home_only, None, None, 42.0, 42.0, 42.0, None, AscwdsFilteringRule.populated),
         ("43", date(2023, 1, 1), "N", PrimaryServiceType.non_residential, 25, 6.0, 43.0, 43.0, 43.0, 0.92, AscwdsFilteringRule.populated),
         ("44", date(2023, 1, 1), "N", PrimaryServiceType.non_residential, None, None, 44.0, 44.0, 44.0, None, AscwdsFilteringRule.populated),
+        ("45", date(2023, 1, 1), "Y", PrimaryServiceType.care_home_with_nursing, 60, 8.0, None, 54.0, 54.0, 0.9, AscwdsFilteringRule.populated),
+        ("46", date(2023, 1, 1), None, PrimaryServiceType.non_residential, 30, 5.0, 46.0, 46.0, 46.0, 1.5, AscwdsFilteringRule.populated),
     ] # fmt: skip
-
-    filter_df_to_care_homes_with_known_beds_and_filled_posts_rows = [
-        ("01", "Y", None, None),
-        ("02", "Y", None, 0.0),
-        ("03", "Y", None, 1.0),
-        ("04", "Y", 0, None),
-        ("05", "Y", 0, 0.0),
-        ("06", "Y", 0, 1.0),
-        ("07", "Y", 1, None),
-        ("08", "Y", 1, 0.0),
-        ("09", "Y", 1, 1.0),
-        ("10", "N", None, None),
-        ("11", "N", None, 0.0),
-        ("12", "N", None, 1.0),
-        ("13", "N", 0, None),
-        ("14", "N", 0, 0.0),
-        ("15", "N", 0, 1.0),
-        ("16", "N", 1, None),
-        ("17", "N", 1, 0.0),
-        ("18", "N", 1, 1.0),
-    ]
-
-    expected_filtered_df_to_care_homes_with_known_beds_and_filled_posts_rows = [
-        ("09", "Y", 1, 1.0),
-    ]
-
-    select_data_not_in_subset_rows = [
-        ("1-000000001", "data"),
-        ("1-000000002", "data"),
-        ("1-000000003", "data"),
-    ]
-    subset_rows = [
-        ("1-000000002", "data"),
-    ]
-
-    expected_select_data_not_in_subset_rows = [
-        ("1-000000001", "data"),
-        ("1-000000003", "data"),
-    ]
 
     calculate_expected_filled_posts_rows = [
         ("1", 7, 0.0, 1.1357),

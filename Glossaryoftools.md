@@ -60,7 +60,7 @@ Jupyter is best utilised for researching and developing new extract, transform a
 
 # Visual Studio Code (VS Code)
 Visual Studio Code is an integrated development environment (IDE).
-Visual Studio Code allows us to turn our proof of concept Jupyter notebooks into productionised, tested and documented PySpark Jobs. We can then execute these jobs via Glue.
+Visual Studio Code allows us to turn our proof of concept Jupyter notebooks into productionised, tested and documented Polars jobs.
 Visual Studio Code allows you to write tests for your code to ensure it is working correctly alongside having a debug mode which will let you know if there is an issue with the code itself or if a test fails.
 
 # Git

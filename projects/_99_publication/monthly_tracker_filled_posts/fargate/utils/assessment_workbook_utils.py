@@ -3,7 +3,6 @@
 from copy import copy
 from pathlib import Path
 
-import boto3
 import openpyxl
 import polars as pl
 from openpyxl.utils.cell import coordinate_to_tuple
@@ -22,7 +21,6 @@ from projects._99_publication.monthly_tracker_filled_posts.fargate.utils.assessm
     sheet_text,
 )
 from utils.column_names.publication_columns import PublicationColumns as Pub
-from utils.file_utils import split_s3_uri
 
 
 class TemplateMismatchError(ValueError):
@@ -197,7 +195,9 @@ def fill_assessment_workbook_from_lf(
 ) -> None:
     """Writes the assessment data into the given sheets of the template.
 
-    The workbook is written once, so every sheet's values are built first.
+    The workbook is written once, so every sheet's values are built first. The data
+    is prepared once per distinct preparer in `sheet_values.SHEET_PREPARERS`, so
+    sheets that pivot the data differently each get their own frame.
 
     Args:
         assessment_lf (pl.LazyFrame): assessment data.
@@ -215,26 +215,25 @@ def fill_assessment_workbook_from_lf(
     if unsupported:
         raise ValueError(f"No values builder for sheets: {', '.join(unsupported)}")
 
-    assessment_df = sheet_values.prepare_assessment_df(
-        assessment_lf, sheet_values.value_columns(sheets)
-    )
-    values = {
-        sheet.name: builders[sheet.name](assessment_df, term_from_dates)
-        for sheet in sheets
-    }
-    period_labels = assessment_df.get_column(Pub.period_label_short).unique().to_list()
+    sheets_by_preparer = {}
+    for sheet in sheets:
+        preparer = sheet_values.SHEET_PREPARERS[sheet.name]
+        sheets_by_preparer.setdefault(preparer, []).append(sheet)
+
+    values = {}
+    period_labels = set()
+    for preparer, preparer_sheets in sheets_by_preparer.items():
+        assessment_df = preparer(
+            assessment_lf, sheet_values.value_columns(preparer_sheets)
+        )
+        period_labels |= set(assessment_df.get_column(Pub.period_label_short))
+        for sheet in preparer_sheets:
+            values[sheet.name] = builders[sheet.name](assessment_df, term_from_dates)
     fill_assessment_workbook(
-        period_labels, term_from_dates, run_number, values, template_path, output_path
+        list(period_labels),
+        term_from_dates,
+        run_number,
+        values,
+        template_path,
+        output_path,
     )
-
-
-def upload_to_s3(local_path: Path, s3_directory: str) -> None:
-    """Uploads a local file into an S3 directory, keeping its file name.
-
-    Args:
-        local_path (Path): file to upload.
-        s3_directory (str): S3 directory to put the file in.
-    """
-    bucket, prefix = split_s3_uri(s3_directory)
-    key = f"{prefix.rstrip('/')}/{local_path.name}"
-    boto3.client("s3").upload_file(str(local_path), bucket, key)
