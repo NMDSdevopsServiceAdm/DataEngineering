@@ -116,7 +116,8 @@ jobs:
           command: |
             mkdir -p /tmp/bake
             for domain in ascwds capacity_tracker cqc_pir ons_pd; do
-              python scripts/select_ci_gate.py --gate "raw-bucket-$domain" > "/tmp/bake/seed-$domain"
+              # TEMPORARY (2555): always seed every domain so all ingest Step Functions run. Revert before merge.
+              echo "true" > "/tmp/bake/seed-$domain"
               echo "Seed $domain: $(cat /tmp/bake/seed-$domain)"
             done
       - run:
