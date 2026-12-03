@@ -513,6 +513,22 @@ class TestAddLatestRatingFlagColumn:
         )
         pl_testing.assert_frame_equal(expected_lf, returned_lf, check_row_order=False)
 
+    def test_flags_current_over_historic_when_both_dates_tie(self):
+        input_lf = pl.LazyFrame(
+            Data.add_latest_rating_flag_current_tie_rows,
+            schema=Schemas.add_latest_rating_flag_with_overall_rating_schema,
+            orient="row",
+        )
+
+        returned_lf = job.add_latest_rating_flag_column(input_lf)
+
+        expected_lf = pl.LazyFrame(
+            Data.expected_add_latest_rating_flag_current_tie_rows,
+            schema=Schemas.expected_add_latest_rating_flag_with_overall_rating_schema,
+            orient="row",
+        )
+        pl_testing.assert_frame_equal(expected_lf, returned_lf, check_row_order=False)
+
     def test_flags_exactly_one_row_when_both_dates_tie(self):
         input_lf = pl.LazyFrame(
             Data.add_latest_rating_flag_tied_rows,

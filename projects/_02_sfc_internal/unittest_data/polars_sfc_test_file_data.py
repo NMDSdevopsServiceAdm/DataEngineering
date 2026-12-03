@@ -1210,6 +1210,17 @@ class FlattenCQCRatings:
         ("1-001", date(2024, 1, 1), "2024-01-02", None),
     ]
 
+    # Historic sorts ahead of Current on the extra column, so only the explicit
+    # current_or_historic ordering can make Current win.
+    add_latest_rating_flag_current_tie_rows = [
+        ("1-001", date(2024, 1, 1), "2024-01-02", "Good", "Historic"),
+        ("1-001", date(2024, 1, 1), "2024-01-02", "Outstanding", "Current"),
+    ]
+    expected_add_latest_rating_flag_current_tie_rows = [
+        ("1-001", date(2024, 1, 1), "2024-01-02", "Outstanding", "Current", 1),
+        ("1-001", date(2024, 1, 1), "2024-01-02", "Good", "Historic", 0),
+    ]
+
     # 1-001 sits between the two 1-002 rows.
     add_latest_rating_flag_non_adjacent_rows = [
         ("1-002", date(2024, 1, 1), None, "Historic"),
