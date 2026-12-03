@@ -123,8 +123,8 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     Nulls an org's _clean counts where its employment status mix is implausible,
     and updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    An org is nulled where its share of all staff is 46% or more temporary,
-    32% or more bank or pool, 12% or more agency or 19% or more other, or 17% or
+    An org is nulled where its share of all staff is 45% or more temporary,
+    33% or more bank or pool, 20% or more agency or 22% or more other, or 8% or
     less permanent.
 
     Shares use raw counts, not _clean: dedup nulls every row of a workplace
@@ -142,12 +142,12 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
             flagged orgs.
     """
     maximum_org_shares = {
-        EmpStatus.temporary_count: 0.46,
-        EmpStatus.bank_or_pool_count: 0.32,
-        EmpStatus.agency_count: 0.12,
-        EmpStatus.other_count: 0.19,
+        EmpStatus.temporary_count: 0.45,
+        EmpStatus.bank_or_pool_count: 0.33,
+        EmpStatus.agency_count: 0.20,
+        EmpStatus.other_count: 0.22,
     }
-    minimum_org_permanent_share = 0.17
+    minimum_org_permanent_share = 0.08
 
     org_share_kwargs = dict(
         partition_by_columns=[
