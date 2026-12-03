@@ -55,7 +55,7 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     ratio outside that range are replaced with the nearest permitted value.
     Ineligible rows (see `is_eligible_for_winsorization`) are unchanged.
 
-    Eligible and ineligible rows form an exact, null-safe partition of the input.
+    Eligible and ineligible rows form an exact partition of the input.
 
     Args:
         input_lf (pl.LazyFrame): Merged ASCWDS and CQC data.
@@ -65,7 +65,7 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
     """
     is_eligible = is_eligible_for_winsorization()
     eligible_lf = input_lf.filter(is_eligible)
-    ineligible_lf = input_lf.filter(~is_eligible.fill_null(False))
+    ineligible_lf = input_lf.filter(~is_eligible)
 
     eligible_lf = calculate_expected_filled_posts_based_on_number_of_beds(eligible_lf)
 
@@ -102,16 +102,17 @@ def is_eligible_for_winsorization() -> pl.Expr:
     """
     Expression for care homes with at least one bed and one filled post.
 
-    The `> 0` checks are null-safe: nulls evaluate to null, which filters out.
+    Nulls count as ineligible, so the result is never null and its negation
+    selects every other row.
 
     Returns:
-        pl.Expr: True for eligible rows, False or null otherwise.
+        pl.Expr: True for eligible rows, False otherwise.
     """
     return (
         is_care_home()
         & (pl.col(IndCQC.number_of_beds) > 0)
         & (pl.col(IndCQC.ascwds_filled_posts_dedup_clean) > 0.0)
-    )
+    ).fill_null(False)
 
 
 def calculate_expected_filled_posts_based_on_number_of_beds(
@@ -173,7 +174,8 @@ def calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
     """
     Add lower and upper standardised residual percentiles per primary service type.
 
-    The outlier percentage is split evenly between the lower and upper tails.
+    The percentage_of_data_to_filter_out is split in half to determine the upper
+    and lower percentiles at which values become boundaries.
 
     Args:
         lf (pl.LazyFrame): Contains standardised_residual and
