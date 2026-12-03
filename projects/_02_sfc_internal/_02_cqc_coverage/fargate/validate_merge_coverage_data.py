@@ -48,7 +48,7 @@ def main(
         bucket_name, source_path, compare_path
     )
     vl.write_reports(merged_validation, bucket_name, reports_path)
-    del merged_validation
+    del merged_validation  # frees the wide merged frame before loading monthly
 
     monthly_validation = validate_monthly_coverage_data(
         bucket_name, monthly_source_path, source_path
@@ -292,7 +292,7 @@ def add_coverage_column_checks(
     )
 
 
-def count_rows_on_import_date(source: str, import_date: date | None) -> int:
+def count_rows_on_import_date(source: str, import_date: date) -> int:
     """Counts the rows in a dataset with a given import date.
 
     Kept lazy with only the import date column read, as the merged dataset is very
@@ -300,7 +300,7 @@ def count_rows_on_import_date(source: str, import_date: date | None) -> int:
 
     Args:
         source (str): full s3 path of the dataset
-        import_date (date | None): the import date to count rows for
+        import_date (date): the import date to count rows for
 
     Returns:
         int: number of rows with that import date
