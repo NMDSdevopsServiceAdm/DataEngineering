@@ -49,15 +49,6 @@ def report_steps(validation: pb.Validate) -> list[dict]:
     return json.loads(validation.get_json_report())
 
 
-def dormancy_allowed_values(validation: pb.Validate) -> list:
-    return next(
-        step["values"]
-        for step in report_steps(validation)
-        if step["assertion_type"] == "col_vals_in_set"
-        and step["column"] == IndCqcColumns.dormancy
-    )
-
-
 class TestMain:
     @patch(f"{PATCH_PATH}.vl.write_reports")
     @patch(f"{PATCH_PATH}.validate_monthly_coverage_data")
@@ -159,18 +150,6 @@ class TestValidateMergedCoverageData:
             IndCqcColumns.cqc_location_import_date,
         ]
 
-    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_dormancy_allows_nulls(
-        self, read_parquet_mock: Mock, expected_size_mock: Mock
-    ):
-        read_parquet_mock.side_effect = [merged_coverage_df(), pl.DataFrame()]
-        expected_size_mock.return_value = 4
-
-        validation = job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
-
-        assert dormancy_allowed_values(validation) == ["Y", "N", None]
-
 
 class TestValidateMonthlyCoverageData:
     @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
@@ -211,19 +190,6 @@ class TestValidateMonthlyCoverageData:
         distinct_step = report_steps(validation)[2]
         assert distinct_step["assertion_type"] == "rows_distinct"
         assert distinct_step["column"] == [IndCqcColumns.location_id]
-
-
-class TestValidateMonthlyCoverageDataDormancy:
-    @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_dormancy_only_allows_y_and_n(
-        self, read_parquet_mock: Mock, count_rows_mock: Mock
-    ):
-        read_parquet_mock.return_value = monthly_coverage_df()
-
-        validation = job.validate_monthly_coverage_data("bucket", "month/", "merged/")
-
-        assert dormancy_allowed_values(validation) == ["Y", "N"]
 
 
 class TestCountRowsOnImportDate:

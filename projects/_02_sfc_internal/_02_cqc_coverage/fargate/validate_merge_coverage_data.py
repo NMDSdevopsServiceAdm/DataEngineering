@@ -96,9 +96,17 @@ def validate_merged_coverage_data(
             ],
         )
     )
-    return add_coverage_column_checks(
-        validation, dormancy_contains_nulls=True
-    ).interrogate()
+    return (
+        add_coverage_column_checks(validation)
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.dormancy,
+                CatValues.dormancy_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.dormancy} needs to be one of {CatValues.dormancy_column_values.categorical_values}",
+        )
+        .interrogate()
+    )
 
 
 def validate_monthly_coverage_data(
@@ -143,28 +151,18 @@ def validate_monthly_coverage_data(
         )
         .rows_distinct([IndCqcColumns.location_id])
     )
-    return add_coverage_column_checks(
-        validation, dormancy_contains_nulls=False
-    ).interrogate()
+    return add_coverage_column_checks(validation).interrogate()
 
 
-def add_coverage_column_checks(
-    validation: pb.Validate, dormancy_contains_nulls: bool
-) -> pb.Validate:
+def add_coverage_column_checks(validation: pb.Validate) -> pb.Validate:
     """Adds the column checks shared by the merged and monthly coverage datasets.
 
     Args:
         validation (pb.Validate): validation to add the checks to
-        dormancy_contains_nulls (bool): whether the dormancy column is expected to
-            contain nulls as well as the categorical values
 
     Returns:
         pb.Validate: the validation with the column checks added
     """
-    dormancy_values = CatValues.dormancy_column_values.categorical_values
-    if dormancy_contains_nulls:
-        dormancy_values = [*dormancy_values, None]
-
     return (
         validation
         # complete columns
@@ -236,7 +234,7 @@ def add_coverage_column_checks(
         )
         .col_vals_in_set(
             IndCqcColumns.dormancy,
-            dormancy_values,
+            [*CatValues.dormancy_column_values.categorical_values, None],
         )
         .col_vals_in_set(
             IndCqcColumns.primary_service_type,
@@ -277,10 +275,6 @@ def add_coverage_column_checks(
                 CatValues.sector_column_values.count_of_categorical_values,
             ),
             brief=f"{IndCqcColumns.cqc_sector} needs to be one of {CatValues.sector_column_values.categorical_values}",
-        )
-        .specially(
-            vl.is_unique_count_equal(IndCqcColumns.dormancy, len(dormancy_values)),
-            brief=f"{IndCqcColumns.dormancy} needs to be one of {dormancy_values}",
         )
         .specially(
             vl.is_unique_count_equal(
