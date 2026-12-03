@@ -159,7 +159,6 @@ class TestValidateMergedCoverageData:
             IndCqcColumns.cqc_location_import_date,
         ]
 
-
     @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
     @patch(f"{PATCH_PATH}.utils.read_parquet")
     def test_dormancy_allows_nulls(
