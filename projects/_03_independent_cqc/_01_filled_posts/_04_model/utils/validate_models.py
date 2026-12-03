@@ -7,6 +7,7 @@ from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 
 non_res_with_dormancy_cols_for_features = [
     IndCQC.dormancy,
+    IndCQC.posts_rolling_average_model,
     IndCQC.regulated_activities_offered,
     IndCQC.cqc_location_import_date,
     IndCQC.services_offered,

@@ -9,6 +9,9 @@ from projects._03_independent_cqc._01_filled_posts._04_model.utils import (
     cross_validation_utils as cv,
 )
 from projects._03_independent_cqc._01_filled_posts._04_model.utils import model_utils
+from projects._03_independent_cqc._01_filled_posts._04_model.utils.model_utils import (
+    ResidualLasso,
+)
 from projects._03_independent_cqc.utils import model_evaluation_utils as evaluation
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_names.ind_cqc_pipeline_columns import (
@@ -468,21 +471,26 @@ def _metadata_scale_metrics(
 
 
 def describe_fit(
-    model_name: str, model: LinearRegression | Pipeline, features: list[str]
+    model_name: str,
+    model: LinearRegression | Pipeline | ResidualLasso,
+    features: list[str],
 ) -> tuple[pl.DataFrame, dict[str, float]]:
     """
     Report whether a fit converged and how many coefficients it zeroed.
 
     Args:
         model_name (str): the model being described
-        model (LinearRegression | Pipeline): the fitted model
+        model (LinearRegression | Pipeline | ResidualLasso): the fitted model
         features (list[str]): feature names, in the order the model was fitted on
+            (for a ResidualLasso, ending with its rolling average, which has no coefficient)
 
     Returns:
         tuple[pl.DataFrame, dict[str, float]]: long-format fit diagnostics (iterations used
             and allowed, whether the limit was hit (always 0 for models that don't iterate),
             zeroed coefficients and feature count), and each feature's coefficient
     """
+    if isinstance(model, ResidualLasso):
+        model, features = model.correction_, features[:-1]
     estimator = model[-1] if isinstance(model, Pipeline) else model
     coefficients = {f: float(c) for f, c in zip(features, estimator.coef_)}
     n_iter = int(np.max(getattr(estimator, "n_iter_", 0)))
@@ -510,7 +518,7 @@ def describe_fit(
 def score_jumpiness(
     model_name: str,
     spec: dict,
-    model: LinearRegression | Pipeline,
+    model: LinearRegression | Pipeline | ResidualLasso,
     features_lf: pl.LazyFrame,
     folds_lf: pl.LazyFrame,
     locations_lf: pl.LazyFrame,
@@ -527,7 +535,7 @@ def score_jumpiness(
     Args:
         model_name (str): the model being scored
         spec (dict): the model's registry entry
-        model (LinearRegression | Pipeline): the model fitted on all rows
+        model (LinearRegression | Pipeline | ResidualLasso): the model fitted on all rows
         features_lf (pl.LazyFrame): features dataset, including the dependent column
         folds_lf (pl.LazyFrame): fold for each location, used to predict in chunks
         locations_lf (pl.LazyFrame): beds for each location and import date

@@ -265,7 +265,7 @@ class ValidateModelsData:
     null_posts_rolling_average_rows = [
         ("1-001", date(2025, 1, 1), "N", "Y", ["activity 1"], None, ["service 1"], ["specialism 1"], "rui", "region", "Y", 10, 5, None, None),
     ] # fmt: skip
-    expected_null_posts_rolling_average_row_count = 1
+    expected_null_posts_rolling_average_row_count = 0
 
     care_home_missing_bed_feature_rows = [
         ("1-001", date(2025, 1, 1), "Y", "Y", ["activity 1"], 12.0, ["service 1"], ["specialism 1"], "rui", "region", "Y", 10, 5, 10, 1.2),

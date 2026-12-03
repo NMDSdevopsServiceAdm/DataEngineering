@@ -43,7 +43,7 @@ class TestGetExpectedRowCountForModelFeatures:
 
         assert returned_row_count == Data.expected_get_expected_row_count_rows
 
-    def test_expected_row_count_ignores_unused_columns(self):
+    def test_with_dormancy_count_excludes_rows_missing_rolling_average(self):
         test_lf = pl.LazyFrame(
             Data.null_posts_rolling_average_rows,
             Schemas.validate_model_feature_schema,

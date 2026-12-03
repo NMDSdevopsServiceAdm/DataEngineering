@@ -10,6 +10,7 @@ class ModelTypes:
     """The possible model types in the independent CQC estimates pipeline"""
 
     lasso: str = "lasso"
+    residual_lasso: str = "residual_lasso"
     linear_regression: str = "linear_regression"
 
 

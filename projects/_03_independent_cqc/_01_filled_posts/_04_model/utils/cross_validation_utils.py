@@ -6,6 +6,9 @@ from projects._03_independent_cqc._01_filled_posts._04_model.utils import (
     model_utils,
     training_utils,
 )
+from projects._03_independent_cqc._01_filled_posts._04_model.utils.model_utils import (
+    ResidualLasso,
+)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_names.ind_cqc_pipeline_columns import (
     ModelEvaluationColumns as ModelEvaluation,
@@ -13,28 +16,35 @@ from utils.column_names.ind_cqc_pipeline_columns import (
 from utils.column_names.ind_cqc_pipeline_columns import ModelRegistryKeys as MRKeys
 
 
-def fit_model(train_df: pl.DataFrame, spec: dict) -> LinearRegression | Pipeline:
+def fit_model(
+    train_df: pl.DataFrame, spec: dict
+) -> LinearRegression | Pipeline | ResidualLasso:
     """
     Fit the model a spec describes.
 
     Args:
-        train_df (pl.DataFrame): training rows containing the spec's features and dependent
+        train_df (pl.DataFrame): training rows containing the spec's features and dependent,
+            and the location ID for models that group their cross-validation by location
         spec (dict): a model registry entry, or a copy of one with values changed
 
     Returns:
-        LinearRegression | Pipeline: the fitted model
+        LinearRegression | Pipeline | ResidualLasso: the fitted model
     """
     features, dependent = spec[MRKeys.features], spec[MRKeys.dependent]
     X, y = training_utils.convert_dataframe_to_numpy(train_df, features, dependent)
 
     model = model_utils.build_model(spec[MRKeys.model_type], spec[MRKeys.model_params])
 
+    if isinstance(model, ResidualLasso):
+        locations = train_df[IndCQC.location_id].cast(pl.Categorical).to_physical()
+        return model.fit(X, y, groups=locations.to_numpy())
+
     return model.fit(X, y)
 
 
 def fit_on_all_rows(
     features_lf: pl.LazyFrame, spec: dict
-) -> LinearRegression | Pipeline:
+) -> LinearRegression | Pipeline | ResidualLasso:
     """
     Fit the model a spec describes on every row the production job would train on.
 
@@ -43,11 +53,11 @@ def fit_on_all_rows(
         spec (dict): a model registry entry, or a copy of one with values changed
 
     Returns:
-        LinearRegression | Pipeline: the fitted model
+        LinearRegression | Pipeline | ResidualLasso: the fitted model
     """
     train_df = (
         features_lf.filter(training_utils.is_training_row(spec[MRKeys.dependent]))
-        .select(*spec[MRKeys.features], spec[MRKeys.dependent])
+        .select(IndCQC.location_id, *spec[MRKeys.features], spec[MRKeys.dependent])
         .collect()
     )
 
@@ -93,7 +103,7 @@ def predict_out_of_fold(
 
 
 def predict_in_chunks(
-    model: LinearRegression | Pipeline,
+    model: LinearRegression | Pipeline | ResidualLasso,
     features_lf: pl.LazyFrame,
     folds_lf: pl.LazyFrame,
     spec: dict,
@@ -105,7 +115,7 @@ def predict_in_chunks(
     location has no fold.
 
     Args:
-        model (LinearRegression | Pipeline): a fitted model
+        model (LinearRegression | Pipeline | ResidualLasso): a fitted model
         features_lf (pl.LazyFrame): features dataset
         folds_lf (pl.LazyFrame): a fold for each location, used only to split the rows
         spec (dict): the model's registry-style entry, to know which features to use
@@ -236,7 +246,7 @@ def _add_folds(
 
 
 def _predict_rows(
-    model: LinearRegression | Pipeline, df: pl.DataFrame, spec: dict
+    model: LinearRegression | Pipeline | ResidualLasso, df: pl.DataFrame, spec: dict
 ) -> pl.DataFrame:
     """Predict each row, keeping the columns that identify it."""
     predictions = model.predict(df.select(spec[MRKeys.features]).to_numpy())
