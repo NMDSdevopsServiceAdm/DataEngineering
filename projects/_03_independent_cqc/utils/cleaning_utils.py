@@ -222,10 +222,12 @@ def null_columns_where_group_share_out_of_range(
     columns_to_null: list[str],
     threshold: float,
     null_when: Literal["below", "above"],
+    minimum_group_total: float = 0,
 ) -> pl.LazyFrame:
     """
     Nulls `columns_to_null` for every row in a group where `share_columns` make
-    up a share of the group's total that is at or below, or at or above, `threshold`.
+    up a share of the group's total that is at or below, or at or above, `threshold`,
+    where the group's total is at least `minimum_group_total`.
 
     Per group, sums `total_columns` across all rows for the total and
     `share_columns` for the numerator. The decision is broadcast to every row of
@@ -248,6 +250,8 @@ def null_columns_where_group_share_out_of_range(
         null_when (Literal["below", "above"]): Null groups whose share is
             less than or equal to (`"below"`) or greater than or equal to
             (`"above"`) `threshold`.
+        minimum_group_total (float): Smallest group total that can be flagged.
+            Defaults to 0, so every group can be flagged.
 
     Returns:
         pl.LazyFrame: The input LazyFrame with `columns_to_null` nulled for
@@ -270,8 +274,14 @@ def null_columns_where_group_share_out_of_range(
         [pl.col(c).is_not_null() for c in partition_by_columns]
     )
 
-    share_out_of_range = partition_is_not_null & (
-        group_share <= threshold if null_when == "below" else group_share >= threshold
+    share_out_of_range = (
+        partition_is_not_null
+        & (group_total.over(partition_by_columns) >= minimum_group_total)
+        & (
+            group_share <= threshold
+            if null_when == "below"
+            else group_share >= threshold
+        )
     )
 
     # Computed once into a flag column, so each `when` below reads it rather than

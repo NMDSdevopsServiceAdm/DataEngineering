@@ -49,6 +49,7 @@ class NullColumnsWhereGroupShareOutOfRangeTestCase:
     expected_data: dict[str, Any]
     partition_by_columns: list[str] = field(default_factory=lambda: ["grp"])
     null_when: str = "below"
+    minimum_group_total: int = 0
 
     def as_pytest_param(self):
         return pytest.param(self, id=self.id)
@@ -814,6 +815,29 @@ class TestCleaningUtilsData:
             null_when="above",
             input_data={"grp": ["g"], "a": [1], "b": [0], "c": [20]},
             expected_data={"grp": ["g"], "a": [1], "b": [0], "c": [20]},
+        ),
+        NullColumnsWhereGroupShareOutOfRangeTestCase(
+            id="nulls_group_with_total_at_minimum_group_total",
+            minimum_group_total=10,
+            input_data={"grp": ["g"], "a": [0], "b": [0], "c": [10]},
+            expected_data={"grp": ["g"], "a": [None], "b": [None], "c": [None]},
+        ),
+        NullColumnsWhereGroupShareOutOfRangeTestCase(
+            id="keeps_group_with_total_below_minimum_group_total",
+            minimum_group_total=10,
+            input_data={"grp": ["g"], "a": [0], "b": [0], "c": [9]},
+            expected_data={"grp": ["g"], "a": [0], "b": [0], "c": [9]},
+        ),
+        NullColumnsWhereGroupShareOutOfRangeTestCase(
+            id="sums_group_total_across_rows_for_minimum_group_total",
+            minimum_group_total=10,
+            input_data={"grp": ["g", "g"], "a": [0, 0], "b": [0, 0], "c": [5, 5]},
+            expected_data={
+                "grp": ["g", "g"],
+                "a": [None, None],
+                "b": [None, None],
+                "c": [None, None],
+            },
         ),
         NullColumnsWhereGroupShareOutOfRangeTestCase(
             id="keeps_group_with_zero_share_for_above",

@@ -101,6 +101,7 @@ class TestNullColumnsWhereGroupShareOutOfRange:
             columns_to_null=["a", "b", "c"],
             threshold=0.05,
             null_when=case.null_when,
+            minimum_group_total=case.minimum_group_total,
         )
 
         pl_testing.assert_frame_equal(

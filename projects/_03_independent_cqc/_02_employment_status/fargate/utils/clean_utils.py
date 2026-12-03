@@ -123,9 +123,9 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     Nulls an org's _clean counts where its employment status mix is implausible,
     and updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    An org is nulled where its share of all staff is 45% or more temporary,
-    33% or more bank or pool, 20% or more agency or 22% or more other, or 8% or
-    less permanent.
+    Only orgs with 100 or more staff are checked. An org is nulled where its
+    share of all staff is 45% or more temporary, 33% or more bank or pool, 20% or
+    more agency or 22% or more other, or 8% or less permanent.
 
     Shares use raw counts, not _clean: dedup nulls every row of a workplace
     whose counts are unchanged, so a small stable location would drop out of the
@@ -156,6 +156,7 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         ],
         total_columns=RAW_COUNT_COLUMNS,
         columns_to_null=CLEAN_COUNT_COLUMNS,
+        minimum_group_total=100,
     )
     for count_column, maximum_share in maximum_org_shares.items():
         lf = cleaningUtils.null_columns_where_group_share_out_of_range(

@@ -1371,14 +1371,15 @@ class TestCleanUtilsData:
                     ("org1", "loc1", "B", date(2024, 2, 1), 0, 0, 0, 0, 5),
                     # loc2 is unchanged in every role, so it's stale (null dedup)
                     # but its raw staff still count towards the org total.
-                    ("org1", "loc2", "A", CLEAN_UTILS_IMPORT_DATE, 0, 0, 0, 0, 5),
-                    ("org1", "loc2", "A", date(2024, 2, 1), 0, 0, 0, 0, 5),
-                    ("org1", "loc2", "B", CLEAN_UTILS_IMPORT_DATE, 0, 0, 0, 0, 5),
-                    ("org1", "loc2", "B", date(2024, 2, 1), 0, 0, 0, 0, 5),
+                    ("org1", "loc2", "A", CLEAN_UTILS_IMPORT_DATE, 0, 0, 0, 0, 45),
+                    ("org1", "loc2", "A", date(2024, 2, 1), 0, 0, 0, 0, 45),
+                    ("org1", "loc2", "B", CLEAN_UTILS_IMPORT_DATE, 0, 0, 0, 0, 45),
+                    ("org1", "loc2", "B", date(2024, 2, 1), 0, 0, 0, 0, 45),
                 ]
             ),
-            # Raw org total on the 2nd date is 20 staff with 1 permanent (0.05),
-            # so the org fails. Dedup counts alone (loc1 only: 1/10) would pass.
+            # Raw org total on the 2nd date is 100 staff with 1 permanent, so the
+            # org is checked and fails. Dedup counts alone (loc1 only: 10 staff)
+            # would be under the 100-staff minimum and pass.
             expected_data={
                 IndCQC.location_id: ["loc1", "loc1", "loc2", "loc2"],
                 IndCQC.published_job_role_label: ["A", "B", "A", "B"],
@@ -1562,8 +1563,8 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [0, 0],
                 EmpStatus.agency_count: [0, 0],
                 EmpStatus.agency_count_clean: [0, 0],
-                EmpStatus.other_count: [9, 10],
-                EmpStatus.other_count_clean: [9, 10],
+                EmpStatus.other_count: [9, 90],
+                EmpStatus.other_count_clean: [9, 90],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.populated,
                     EmploymentStatusFilteringRule.populated,
@@ -1578,7 +1579,7 @@ class TestCleanUtilsData:
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [9, 10],
+                EmpStatus.other_count: [9, 90],
                 EmpStatus.permanent_count_clean: [None, None],
                 EmpStatus.temporary_count_clean: [None, None],
                 EmpStatus.bank_or_pool_count_clean: [None, None],
@@ -1591,9 +1592,9 @@ class TestCleanUtilsData:
             },
         ),
         CleanUtilsTestCase(
-            id="nulls_small_org_with_no_permanent_or_temporary_staff",
+            id="nulls_org_with_no_permanent_staff_at_minimum_size",
             input_data={
-                # No minimum size: 4 staff and none permanent/temporary fails.
+                # Exactly the 100-staff minimum, with no permanent staff.
                 IndCQC.organisation_id: ["org2"] * 4,
                 IndCQC.location_id: ["loc1", "loc1", "loc2", "loc2"],
                 IndCQC.establishment_id: ["est1", "est1", "est2", "est2"],
@@ -1606,8 +1607,8 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0],
                 EmpStatus.agency_count: [0, 0, 0, 0],
                 EmpStatus.agency_count_clean: [0, 0, 0, 0],
-                EmpStatus.other_count: [1, 1, 1, 1],
-                EmpStatus.other_count_clean: [1, 1, 1, 1],
+                EmpStatus.other_count: [25, 25, 25, 25],
+                EmpStatus.other_count_clean: [25, 25, 25, 25],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.populated,
                     EmploymentStatusFilteringRule.populated,
@@ -1624,7 +1625,7 @@ class TestCleanUtilsData:
                 EmpStatus.temporary_count: [0, 0, 0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0, 0, 0],
                 EmpStatus.agency_count: [0, 0, 0, 0],
-                EmpStatus.other_count: [1, 1, 1, 1],
+                EmpStatus.other_count: [25, 25, 25, 25],
                 EmpStatus.permanent_count_clean: [None] * 4,
                 EmpStatus.temporary_count_clean: [None] * 4,
                 EmpStatus.bank_or_pool_count_clean: [None] * 4,
@@ -1634,6 +1635,49 @@ class TestCleanUtilsData:
                     EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio
                 ]
                 * 4,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="keeps_org_under_minimum_size_with_no_permanent_staff",
+            input_data={
+                # 99 staff and none permanent: too small to check.
+                IndCQC.organisation_id: ["org2"] * 4,
+                IndCQC.location_id: ["loc1", "loc1", "loc2", "loc2"],
+                IndCQC.establishment_id: ["est1", "est1", "est2", "est2"],
+                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 4,
+                EmpStatus.permanent_count: [0, 0, 0, 0],
+                EmpStatus.permanent_count_clean: [0, 0, 0, 0],
+                EmpStatus.temporary_count: [0, 0, 0, 0],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count: [0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0],
+                EmpStatus.agency_count: [0, 0, 0, 0],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0],
+                EmpStatus.other_count: [25, 25, 25, 24],
+                EmpStatus.other_count_clean: [25, 25, 25, 24],
+                EmpStatus.filtering_rule: [
+                    EmploymentStatusFilteringRule.populated,
+                    EmploymentStatusFilteringRule.populated,
+                    EmploymentStatusFilteringRule.populated,
+                    EmploymentStatusFilteringRule.populated,
+                ],
+            },
+            expected_data={
+                IndCQC.organisation_id: ["org2"] * 4,
+                IndCQC.location_id: ["loc1", "loc1", "loc2", "loc2"],
+                IndCQC.establishment_id: ["est1", "est1", "est2", "est2"],
+                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 4,
+                EmpStatus.permanent_count: [0, 0, 0, 0],
+                EmpStatus.temporary_count: [0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count: [0, 0, 0, 0],
+                EmpStatus.agency_count: [0, 0, 0, 0],
+                EmpStatus.other_count: [25, 25, 25, 24],
+                EmpStatus.permanent_count_clean: [0, 0, 0, 0],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0],
+                EmpStatus.other_count_clean: [25, 25, 25, 24],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4,
             },
         ),
         CleanUtilsTestCase(
@@ -1768,9 +1812,10 @@ class TestCleanUtilsData:
             id="counts_unchanged_since_last_snapshot_towards_org_staff_total",
             input_data={
                 # loc2's counts are unchanged since the last snapshot (null
-                # dedup) but still real staff: raw gives an org total of 20
-                # and a 0.05 ratio, so the org is nulled. Dedup alone would
-                # see only loc1's 10 staff at a 0.1 ratio and keep it.
+                # dedup) but still real staff: raw gives an org total of 100
+                # with 1 permanent, so the org is nulled. Dedup alone would
+                # see only loc1's 10 staff, under the 100-staff minimum, and
+                # keep it.
                 IndCQC.organisation_id: ["org7", "org7"],
                 IndCQC.location_id: ["loc1", "loc2"],
                 IndCQC.establishment_id: ["est1", "est2"],
@@ -1779,7 +1824,7 @@ class TestCleanUtilsData:
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [9, 10],
+                EmpStatus.other_count: [9, 90],
                 EmpStatus.permanent_count_clean: [1, None],
                 EmpStatus.temporary_count_clean: [0, None],
                 EmpStatus.bank_or_pool_count_clean: [0, None],
@@ -1799,7 +1844,7 @@ class TestCleanUtilsData:
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [9, 10],
+                EmpStatus.other_count: [9, 90],
                 EmpStatus.permanent_count_clean: [None, None],
                 EmpStatus.temporary_count_clean: [None, None],
                 EmpStatus.bank_or_pool_count_clean: [None, None],
@@ -1814,9 +1859,9 @@ class TestCleanUtilsData:
         CleanUtilsTestCase(
             id="nulls_both_locations_when_their_combined_org_ratio_is_too_low",
             input_data={
-                # Neither location's own perm+temp/staff looks obviously bad in
-                # isolation, but the combined org-wide ratio (1/20 = 0.05) is
-                # exactly at threshold - both locations should be nulled.
+                # Neither location's own permanent share is checked in isolation;
+                # the combined org-wide share (1/100) is under 8%, so both
+                # locations should be nulled.
                 IndCQC.organisation_id: ["org5", "org5"],
                 IndCQC.location_id: ["loc1", "loc2"],
                 IndCQC.establishment_id: ["est1", "est2"],
@@ -1829,8 +1874,8 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [0, 0],
                 EmpStatus.agency_count: [0, 0],
                 EmpStatus.agency_count_clean: [0, 0],
-                EmpStatus.other_count: [9, 10],
-                EmpStatus.other_count_clean: [9, 10],
+                EmpStatus.other_count: [9, 90],
+                EmpStatus.other_count_clean: [9, 90],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.populated,
                     EmploymentStatusFilteringRule.populated,
@@ -1845,7 +1890,7 @@ class TestCleanUtilsData:
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [9, 10],
+                EmpStatus.other_count: [9, 90],
                 EmpStatus.permanent_count_clean: [None, None],
                 EmpStatus.temporary_count_clean: [None, None],
                 EmpStatus.bank_or_pool_count_clean: [None, None],
@@ -1869,16 +1914,16 @@ class TestCleanUtilsData:
                     CLEAN_UTILS_IMPORT_DATE,
                     date(2024, 2, 1),
                 ],
-                EmpStatus.permanent_count: [0, 18],
-                EmpStatus.permanent_count_clean: [0, 18],
+                EmpStatus.permanent_count: [0, 90],
+                EmpStatus.permanent_count_clean: [0, 90],
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.temporary_count_clean: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.bank_or_pool_count_clean: [0, 0],
                 EmpStatus.agency_count: [0, 0],
                 EmpStatus.agency_count_clean: [0, 0],
-                EmpStatus.other_count: [20, 2],
-                EmpStatus.other_count_clean: [20, 2],
+                EmpStatus.other_count: [100, 10],
+                EmpStatus.other_count_clean: [100, 10],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.populated,
                     EmploymentStatusFilteringRule.populated,
@@ -1892,16 +1937,16 @@ class TestCleanUtilsData:
                     CLEAN_UTILS_IMPORT_DATE,
                     date(2024, 2, 1),
                 ],
-                EmpStatus.permanent_count: [0, 18],
+                EmpStatus.permanent_count: [0, 90],
                 EmpStatus.temporary_count: [0, 0],
                 EmpStatus.bank_or_pool_count: [0, 0],
                 EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [20, 2],
-                EmpStatus.permanent_count_clean: [None, 18],
+                EmpStatus.other_count: [100, 10],
+                EmpStatus.permanent_count_clean: [None, 90],
                 EmpStatus.temporary_count_clean: [None, 0],
                 EmpStatus.bank_or_pool_count_clean: [None, 0],
                 EmpStatus.agency_count_clean: [None, 0],
-                EmpStatus.other_count_clean: [None, 2],
+                EmpStatus.other_count_clean: [None, 10],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
                     EmploymentStatusFilteringRule.populated,

@@ -36,7 +36,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
-- Employment Status org-level cleaning now nulls orgs with 45% or more temporary, 33% or more bank or pool, 20% or more agency or 22% or more other staff, or 8% or less permanent staff, replacing the 5% permanent plus temporary rule. The shared share-based nulling function now takes a threshold and a below/above direction (both inclusive).
+- Employment Status org-level cleaning now checks only orgs with 100 or more staff, and nulls those with 45% or more temporary, 33% or more bank or pool, 20% or more agency or 22% or more other staff, or 8% or less permanent staff, replacing the 5% permanent plus temporary rule. The shared share-based nulling function now takes a threshold and a below/above direction (both inclusive).
 - Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
 - Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
 - Removed unused PySpark utility functions, schemas and their tests and test data.
