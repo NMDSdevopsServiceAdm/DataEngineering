@@ -1,4 +1,5 @@
 import sys
+from datetime import date
 
 import pointblank as pb
 import polars as pl
@@ -22,16 +23,51 @@ from utils.column_values.categorical_columns_by_dataset import (
 
 
 def main(
-    bucket_name: str, source_path: str, reports_path: str, compare_path: str
+    bucket_name: str,
+    source_path: str,
+    reports_path: str,
+    compare_path: str,
+    monthly_source_path: str,
+    monthly_reports_path: str,
 ) -> None:
-    """Validates a dataset according to a set of provided rules and produces a summary report as well as failure outputs.
+    """Validates the merged coverage dataset, then the monthly coverage dataset.
+
+    `vl.write_reports` raises if a validation fails, so the monthly dataset is only
+    validated once the merged dataset passes.
 
     Args:
-        bucket_name (str): the bucket (name only) in which to source the dataset and output the report to
+        bucket_name (str): the bucket (name only) in which to source the datasets and output the reports to
             - shoud correspond to workspace / feature branch name
-        source_path (str): the source dataset path to be validated
-        reports_path (str): the output path to write reports to
+        source_path (str): the merged coverage dataset path to be validated
+        reports_path (str): the output path to write the merged coverage reports to
         compare_path (str): path to a dataset to compare against for expected size
+        monthly_source_path (str): the monthly coverage dataset path to be validated
+        monthly_reports_path (str): the output path to write the monthly coverage reports to
+    """
+    merged_validation = validate_merged_coverage_data(
+        bucket_name, source_path, compare_path
+    )
+    vl.write_reports(merged_validation, bucket_name, reports_path)
+    del merged_validation  # frees the wide merged frame before loading monthly
+
+    monthly_validation = validate_monthly_coverage_data(
+        bucket_name, monthly_source_path, source_path
+    )
+    vl.write_reports(monthly_validation, bucket_name, monthly_reports_path)
+
+
+def validate_merged_coverage_data(
+    bucket_name: str, source_path: str, compare_path: str
+) -> pb.Validate:
+    """Validates the merged coverage dataset.
+
+    Args:
+        bucket_name (str): the bucket (name only) containing the datasets
+        source_path (str): the merged coverage dataset path
+        compare_path (str): path to a dataset to compare against for expected size
+
+    Returns:
+        pb.Validate: the interrogated validation
     """
     source_df = utils.read_parquet(
         f"s3://{bucket_name}/{source_path}", exclude_complex_types=True
@@ -49,11 +85,86 @@ def main(
             brief=True,
             actions=GLOBAL_ACTIONS,
         )
-        # dataset size
         .row_count_match(
             expected_row_count,
             brief=f"Merged coverage file has {source_df.height} rows but expecting {expected_row_count} rows",
         )
+        .rows_distinct(
+            [
+                IndCqcColumns.location_id,
+                IndCqcColumns.cqc_location_import_date,
+            ],
+        )
+    )
+    return (
+        add_coverage_column_checks(validation)
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.dormancy,
+                CatValues.dormancy_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.dormancy} needs to be one of {CatValues.dormancy_column_values.categorical_values}",
+        )
+        .interrogate()
+    )
+
+
+def validate_monthly_coverage_data(
+    bucket_name: str, source_path: str, merged_source_path: str
+) -> pb.Validate:
+    """Validates the monthly (single import date) coverage dataset.
+
+    Args:
+        bucket_name (str): the bucket (name only) containing the datasets
+        source_path (str): the monthly coverage dataset path
+        merged_source_path (str): the merged coverage dataset path, used to get the
+            expected row count
+
+    Returns:
+        pb.Validate: the interrogated validation
+    """
+    source_df = utils.read_parquet(
+        f"s3://{bucket_name}/{source_path}", exclude_complex_types=True
+    ).with_columns(
+        str_length_cols([IndCqcColumns.location_id, IndCqcColumns.provider_id]),
+    )
+    import_date = source_df[IndCqcColumns.cqc_location_import_date].max()
+    expected_row_count = count_rows_on_import_date(
+        f"s3://{bucket_name}/{merged_source_path}", import_date
+    )
+
+    validation = (
+        pb.Validate(
+            data=source_df,
+            label=f"Validation of {source_path}",
+            thresholds=GLOBAL_THRESHOLDS,
+            brief=True,
+            actions=GLOBAL_ACTIONS,
+        )
+        .specially(
+            vl.is_unique_count_equal(IndCqcColumns.cqc_location_import_date, 1),
+            brief=f"{IndCqcColumns.cqc_location_import_date} needs exactly one distinct value",
+        )
+        .row_count_match(
+            expected_row_count,
+            brief=f"Monthly coverage file has {source_df.height} rows but merged coverage has {expected_row_count} rows on {import_date}",
+        )
+        .rows_distinct([IndCqcColumns.location_id])
+    )
+    return add_coverage_column_checks(validation).interrogate()
+
+
+def add_coverage_column_checks(validation: pb.Validate) -> pb.Validate:
+    """Adds the column checks shared by the merged and monthly coverage datasets.
+
+    Args:
+        validation (pb.Validate): validation to add the checks to
+
+    Returns:
+        pb.Validate: the validation with the column checks added
+    """
+    return (
+        validation
         # complete columns
         .col_vals_not_null(
             [
@@ -90,13 +201,6 @@ def main(
                 CoverageColumns.coverage_monthly_change,
                 AscWdsColumns.last_logged_in_date,
             ]
-        )
-        # index columns
-        .rows_distinct(
-            [
-                IndCqcColumns.location_id,
-                IndCqcColumns.cqc_location_import_date,
-            ],
         )
         # greater than or equal to
         .col_vals_ge(CoverageColumns.new_registrations_monthly, 0)
@@ -174,21 +278,36 @@ def main(
         )
         .specially(
             vl.is_unique_count_equal(
-                IndCqcColumns.dormancy,
-                CatValues.dormancy_column_values.count_of_categorical_values,
-            ),
-            brief=f"{IndCqcColumns.dormancy} needs to be one of {CatValues.dormancy_column_values.categorical_values}",
-        )
-        .specially(
-            vl.is_unique_count_equal(
                 IndCqcColumns.primary_service_type,
                 CatValues.primary_service_type_column_values.count_of_categorical_values,
             ),
             brief=f"{IndCqcColumns.primary_service_type} needs to be one of {CatValues.primary_service_type_column_values.categorical_values}",
         )
-        .interrogate()
     )
-    vl.write_reports(validation, bucket_name, reports_path)
+
+
+def count_rows_on_import_date(source: str, import_date: date) -> int:
+    """Counts the rows in a dataset with a given import date.
+
+    Kept lazy with only the import date column read, as the merged dataset is very
+    wide and large.
+
+    Args:
+        source (str): full s3 path of the dataset
+        import_date (date): the import date to count rows for
+
+    Returns:
+        int: number of rows with that import date
+    """
+    return (
+        utils.scan_parquet(
+            source, selected_columns=[IndCqcColumns.cqc_location_import_date]
+        )
+        .filter(pl.col(IndCqcColumns.cqc_location_import_date) == import_date)
+        .select(pl.len())
+        .collect(engine="streaming")
+        .item()
+    )
 
 
 # Note: this earliest-day-per-month logic duplicates the concept generalised into
@@ -237,15 +356,24 @@ if __name__ == "__main__":
     print(f"Validation script called with parameters: {sys.argv}")
 
     args = utils.get_args(
-        ("--bucket_name", "S3 bucket for source dataset and validation report"),
-        ("--source_path", "The filepath of the dataset to validate"),
-        ("--reports_path", "The filepath to output reports"),
+        ("--bucket_name", "S3 bucket for source datasets and validation reports"),
+        ("--source_path", "The filepath of the merged dataset to validate"),
+        ("--reports_path", "The filepath to output merged dataset reports"),
         (
             "--compare_path",
             "The filepath to a dataset to compare against for expected size",
         ),
+        ("--monthly_source_path", "The filepath of the monthly dataset to validate"),
+        ("--monthly_reports_path", "The filepath to output monthly dataset reports"),
     )
-    print(f"Starting validation for {args.source_path}")
+    print(f"Starting validation for {args.source_path} and {args.monthly_source_path}")
 
-    main(args.bucket_name, args.source_path, args.reports_path, args.compare_path)
-    print(f"Validation of {args.source_path} complete")
+    main(
+        args.bucket_name,
+        args.source_path,
+        args.reports_path,
+        args.compare_path,
+        args.monthly_source_path,
+        args.monthly_reports_path,
+    )
+    print(f"Validation of {args.source_path} and {args.monthly_source_path} complete")

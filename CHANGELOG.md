@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added validation of the monthly coverage dataset to the SfC-Internal step function.
 - Added validation of the three Reconciliation outputs to the SfC-Internal step function.
 - Added a `catch-up` skill that summarises merged work over a date range for an engineer returning from leave, focused on new and changed shared functions.
 - Added `current_cssr` to the Employment Status merged dataset, with a validation check.
