@@ -114,6 +114,8 @@ def main(
     # Cast to Categorical/Enum here so it's saved in the output parquet file.
     cqc_reg_lf = cqc_reg_lf.with_columns(
         pl.col(CQCLClean.location_id).cast(CategoricalColumnTypes.LocationCatType),
+        pl.col(CQCLClean.provider_id).cast(CategoricalColumnTypes.ProviderCatType),
+        pl.col(CQCLClean.brand_id).cast(CategoricalColumnTypes.BrandCatType),
         pl.col(CQCLClean.care_home).cast(CategoricalColumnTypes.CareHomeEnumType),
         pl.col(CQCLClean.dormancy).cast(CategoricalColumnTypes.DormancyEnumType),
         pl.col(CQCLClean.cqc_sector).cast(CategoricalColumnTypes.CqcSectorEnumType),
@@ -149,6 +151,8 @@ def main(
         pl.col(CQCLClean.current_region).cast(CategoricalColumnTypes.OnsRegionCatType),
         pl.col(CQCLClean.current_cssr).cast(CategoricalColumnTypes.OnsCssrCatType),
         pl.col(CQCLClean.current_icb).cast(CategoricalColumnTypes.OnsIcbCatType),
+        pl.col(ONSClean.current_lsoa21).cast(CategoricalColumnTypes.OnsLsoa21CatType),
+        pl.col(ONSClean.current_msoa21).cast(CategoricalColumnTypes.OnsMsoa21CatType),
     )
 
     utils.sink_to_parquet(

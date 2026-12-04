@@ -164,13 +164,13 @@ class MergeCoverageSchema:
     join_provider_name_coverage_schema = pl.Schema(
         [
             (CQCLClean.location_id, pl.String),
-            (CQCLClean.provider_id, pl.String),
+            (CQCLClean.provider_id, CategoricalColumnTypes.ProviderCatType),
         ]
     )
 
     join_provider_name_providers_schema = pl.Schema(
         [
-            (CQCPClean.provider_id, pl.String),
+            (CQCPClean.provider_id, CategoricalColumnTypes.ProviderCatType),
             (CQCPClean.name, pl.String),
             (CQCPClean.cqc_provider_import_date, pl.Date),
         ]

@@ -123,6 +123,12 @@ class CategoricalColumnTypes:
     OnsIcbRegionCatType = pl.Categorical(
         pl.Categories("ons_icb_region", namespace="filled_posts")
     )
+    OnsLsoa21CatType = pl.Categorical(
+        pl.Categories("ons_lsoa21", namespace="filled_posts")
+    )
+    OnsMsoa21CatType = pl.Categorical(
+        pl.Categories("ons_msoa21", namespace="filled_posts")
+    )
     OnsRegionCatType = pl.Categorical(
         pl.Categories("ons_region", namespace="filled_posts")
     )
