@@ -566,8 +566,16 @@ def add_numerical_ratings(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: The input with a value column per rating column and
             `total_rating_value`, all Int32.
     """
-    # KNOWN_RATINGS is ordered best to worst.
-    rating_values = dict(zip(KNOWN_RATINGS, (4, 3, 2, 1)))
+    canonical_values = {
+        CQCRatingsValues.outstanding: 4,
+        CQCRatingsValues.good: 3,
+        CQCRatingsValues.requires_improvement: 2,
+        CQCRatingsValues.inadequate: 1,
+    }
+    rating_values = {
+        normalised: canonical_values[canonical]
+        for normalised, canonical in KNOWN_RATINGS.items()
+    }
     # Same order as RATING_COLUMNS, overall first.
     value_columns = [
         CQCRatings.overall_rating_value,
