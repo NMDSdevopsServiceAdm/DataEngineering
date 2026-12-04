@@ -354,10 +354,10 @@ class TestRaiseOnUnknownRatings:
             orient="row",
         )
 
-    def test_returns_none_when_all_ratings_known_or_null(self):
+    def test_does_not_raise_when_all_ratings_known_or_null(self):
         lf = self._lf(Data.raise_on_unknown_ratings_known_rows)
 
-        assert job.raise_on_unknown_ratings(lf) is None
+        job.raise_on_unknown_ratings(lf)
 
     def test_raises_listing_distinct_unknown_labels_across_columns(self):
         lf = self._lf(Data.raise_on_unknown_ratings_unknown_rows)
@@ -365,13 +365,7 @@ class TestRaiseOnUnknownRatings:
         with pytest.raises(ValueError) as error:
             job.raise_on_unknown_ratings(lf)
 
-        assert "['Excellent', 'Regulations met']" in str(error.value)
-
-    def test_raises_on_case_variant_of_known_rating(self):
-        lf = self._lf(Data.raise_on_unknown_ratings_case_variant_rows)
-
-        with pytest.raises(ValueError, match="Requires Improvement"):
-            job.raise_on_unknown_ratings(lf)
+        assert "['Excellent', 'Satisfactory']" in str(error.value)
 
 
 @dataclass

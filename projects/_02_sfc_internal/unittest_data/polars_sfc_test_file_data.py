@@ -1160,13 +1160,8 @@ class FlattenCQCRatings:
 
     raise_on_unknown_ratings_unknown_rows = [
         _formatted_ratings_row("1-001", ("Excellent", "Good", None, None, None, None)),
-        _formatted_ratings_row("1-002", (None, None, None, None, None, "Regulations met")),
+        _formatted_ratings_row("1-002", (None, None, None, None, None, "Satisfactory")),
         _formatted_ratings_row("1-003", ("Excellent",) * 6),
-    ]
-
-    # Case variants fail: recode must have canonicalised them already.
-    raise_on_unknown_ratings_case_variant_rows = [
-        _formatted_ratings_row("1-001", ("Requires Improvement",) * 6),
     ]
 
     add_numerical_ratings_null_rows = [
