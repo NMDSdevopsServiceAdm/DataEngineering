@@ -2,6 +2,7 @@ import polars as pl
 
 import projects._03_independent_cqc._01_filled_posts._01_merge.fargate.utils.utils as JRUtils
 from polars_utils import utils
+from polars_utils.column_types import CategoricalColumnTypes
 from utils.column_names.cleaned_data_files.ascwds_worker_cleaned import (
     AscwdsWorkerCleanedColumns as AWKClean,
 )
@@ -43,6 +44,10 @@ def main(
         cleaned_ascwds_worker_lf,
         JRUtils.LIST_OF_JOB_ROLES_SORTED,
         columns_to_aggregate_on,
+    ).with_columns(
+        pl.col(IndCQC.main_job_role_clean_labelled).cast(
+            CategoricalColumnTypes.JobRoleCatType
+        )
     )
 
     utils.sink_to_parquet(
