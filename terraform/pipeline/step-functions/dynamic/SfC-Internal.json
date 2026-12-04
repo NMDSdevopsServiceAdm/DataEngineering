@@ -40,6 +40,40 @@
                   ]
                 }
               },
+              "Next": "Validate Flatten CQC Ratings"
+            },
+            "Validate Flatten CQC Ratings": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::ecs:runTask.sync",
+              "Parameters": {
+                "Cluster": "${model_cluster_arn}",
+                "TaskDefinition": "${sfc_internal_task_arn}",
+                "LaunchType": "FARGATE",
+                "NetworkConfiguration": {
+                  "AwsvpcConfiguration": {
+                    "Subnets": ${public_subnet_ids},
+                    "SecurityGroups": [
+                      "${sfc_internal_security_group_id}"
+                    ],
+                    "AssignPublicIp": "ENABLED"
+                  }
+                },
+                "Overrides": {
+                  "ContainerOverrides": [
+                    {
+                      "Name": "_02_sfc_internal-container",
+                      "Command": [
+                        "validate_flatten_cqc_ratings.py",
+                        "--bucket_name", "${dataset_bucket_name}",
+                        "--data_requests_source_path", "domain=02_sfc/dataset=sfc_cqc_ratings_for_data_requests/",
+                        "--data_requests_reports_path", "domain=02_sfc/dataset=sfc_cqc_ratings_for_data_requests_validation/",
+                        "--benchmarks_source_path", "domain=02_sfc/dataset=sfc_cqc_ratings_for_benchmarks/version=2.0.0/",
+                        "--benchmarks_reports_path", "domain=02_sfc/dataset=sfc_cqc_ratings_for_benchmarks_validation/"
+                      ]
+                    }
+                  ]
+                }
+              },
               "Next": "Merge Coverage Data"
             },
             "Merge Coverage Data": {
