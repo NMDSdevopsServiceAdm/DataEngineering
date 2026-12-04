@@ -2,6 +2,7 @@ from unittest.mock import Mock, patch
 
 import polars as pl
 import polars.testing as pl_testing
+import pytest
 
 import projects._02_sfc_internal._01_cqc_ratings.fargate.flatten_cqc_ratings as job
 from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_data import (
@@ -71,3 +72,31 @@ class TestMain:
         pl_testing.assert_frame_equal(
             expected_benchmark_lf, sinks["benchmark_dest/"], check_row_order=False
         )
+
+    @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_raises_before_sinking_when_rating_label_is_unknown(
+        self, scan_parquet_mock: Mock, sink_to_parquet_mock: Mock
+    ):
+        scan_parquet_mock.side_effect = [
+            pl.LazyFrame(
+                Data.main_snapshot_rows,
+                schema=Schemas.main_snapshot_schema,
+                orient="row",
+            ),
+            pl.LazyFrame(
+                Data.main_unknown_rating_delta_rows,
+                schema=Schemas.main_delta_schema,
+                orient="row",
+            ),
+            pl.LazyFrame(
+                Data.main_ascwds_workplace_rows,
+                schema=Schemas.main_ascwds_workplace_schema,
+                orient="row",
+            ),
+        ]
+
+        with pytest.raises(ValueError, match="Excellent"):
+            job.main("snapshot/", "delta/", "ascwds/", "ratings/", "benchmark/")
+
+        sink_to_parquet_mock.assert_not_called()
