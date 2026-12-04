@@ -429,20 +429,18 @@ def normalise_rating_label(label: pl.Expr) -> pl.Expr:
 
 def recode_unknown_codes_to_null(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Standardises known rating labels and sets unknown labels to null.
+    Standardises known ratings and sets listed unknown labels to null.
 
-    Known ratings match ignoring case and extra spaces and are output in their
-    canonical form. Labels listed as unknown, and empty strings, become null. Other
-    labels are left for `raise_on_unknown_ratings` to catch. Only the overall and key
-    question rating columns are changed.
+    Known ratings match ignoring case and extra spaces and are output in canonical
+    form. Unlisted labels are kept, for `raise_on_unknown_ratings` to catch. Only the
+    overall and key question rating columns change.
 
     Args:
         lf (pl.LazyFrame): CQC ratings with the overall and key question rating
             columns.
 
     Returns:
-        pl.LazyFrame: The input with known ratings standardised and unknown labels
-            set to null.
+        pl.LazyFrame: The input with ratings standardised and unknown labels null.
     """
     unknown_labels = [
         "inspected but not rated",
@@ -471,7 +469,7 @@ def raise_on_unknown_ratings(lf: pl.LazyFrame) -> None:
     """
     Raises if any rating column holds a non-null value outside the known ratings.
 
-    Collects only the distinct offending values, which is a tiny result.
+    Only the distinct offending values are collected, a tiny result.
 
     Args:
         lf (pl.LazyFrame): CQC ratings with the overall and key question rating
@@ -556,9 +554,9 @@ def add_numerical_ratings(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds a numerical value for each rating column and a total of the key questions.
 
-    Ratings are matched ignoring case and extra spaces: Outstanding 4, Good 3,
-    Requires improvement 2, Inadequate 1. Null or unrecognised ratings are 0. The total sums the five key
-    question values and excludes the overall value.
+    Ratings match ignoring case and extra spaces: Outstanding 4, Good 3, Requires
+    improvement 2, Inadequate 1. Null or unrecognised ratings are 0. The total sums
+    the five key question values, excluding overall.
 
     Args:
         lf (pl.LazyFrame): CQC ratings with the overall and key question rating
