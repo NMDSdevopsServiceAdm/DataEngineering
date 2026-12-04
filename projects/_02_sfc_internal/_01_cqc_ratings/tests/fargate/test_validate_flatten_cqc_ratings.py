@@ -34,6 +34,7 @@ CHECK_METHODS = [
     "rows_distinct",
     "col_vals_between",
     "col_vals_in_set",
+    "col_vals_not_in_set",
     "col_vals_eq",
     "interrogate",
 ]
@@ -99,6 +100,12 @@ class TestMain:
                 pre=job.filter_to_good_or_outstanding_flagged,
                 brief="overall_rating needs to be Outstanding or Good when the good or outstanding flag is 1",
             ),
+            call.col_vals_not_in_set(
+                CQCRatings.benchmarks_overall_rating,
+                ["Outstanding", "Good"],
+                pre=job.filter_to_good_or_outstanding_unflagged,
+                brief="overall_rating needs to not be Outstanding or Good when the good or outstanding flag is 0",
+            ),
             call.interrogate(),
         ]
         assert [c.args[1:] for c in mock_write.call_args_list] == [
@@ -151,5 +158,22 @@ class TestFilterToGoodOrOutstandingFlagged:
 
         assert result.get_column(CQCRatings.benchmarks_location_id).to_list() == [
             "1",
+            "3",
+        ]
+
+
+class TestFilterToGoodOrOutstandingUnflagged:
+    def test_keeps_only_rows_flagged_zero(self):
+        df = pl.DataFrame(
+            {
+                CQCRatings.benchmarks_location_id: ["1", "2", "3"],
+                CQCRatings.good_or_outstanding_flag: [1, 0, 0],
+            }
+        )
+
+        result = job.filter_to_good_or_outstanding_unflagged(df)
+
+        assert result.get_column(CQCRatings.benchmarks_location_id).to_list() == [
+            "2",
             "3",
         ]

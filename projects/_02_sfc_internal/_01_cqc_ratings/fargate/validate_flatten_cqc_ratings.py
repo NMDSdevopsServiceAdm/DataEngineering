@@ -155,6 +155,12 @@ def validate_benchmark_ratings(
             pre=filter_to_good_or_outstanding_flagged,
             brief="overall_rating needs to be Outstanding or Good when the good or outstanding flag is 1",
         )
+        .col_vals_not_in_set(
+            CQCRatings.benchmarks_overall_rating,
+            [CQCRatingsValues.outstanding, CQCRatingsValues.good],
+            pre=filter_to_good_or_outstanding_unflagged,
+            brief="overall_rating needs to not be Outstanding or Good when the good or outstanding flag is 0",
+        )
         .interrogate()
     )
     vl.write_reports(validation, bucket_name, reports_path)
@@ -171,6 +177,19 @@ def filter_to_good_or_outstanding_flagged(df: pl.DataFrame) -> pl.DataFrame:
         pl.DataFrame: The rows where the flag is 1.
     """
     return df.filter(pl.col(CQCRatings.good_or_outstanding_flag) == 1)
+
+
+def filter_to_good_or_outstanding_unflagged(df: pl.DataFrame) -> pl.DataFrame:
+    """
+    Keeps the rows not flagged as good or outstanding.
+
+    Args:
+        df (pl.DataFrame): Benchmark ratings with the good or outstanding flag.
+
+    Returns:
+        pl.DataFrame: The rows where the flag is 0.
+    """
+    return df.filter(pl.col(CQCRatings.good_or_outstanding_flag) == 0)
 
 
 def count_latest_rating_flags_per_location(df: pl.DataFrame) -> pl.DataFrame:
