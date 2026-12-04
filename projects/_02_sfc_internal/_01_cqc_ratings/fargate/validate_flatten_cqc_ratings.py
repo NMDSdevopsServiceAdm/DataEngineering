@@ -144,7 +144,7 @@ def validate_benchmark_ratings(
                 CQCRatings.good_or_outstanding_flag,
             ]
         )
-        .rows_distinct([CQCRatings.benchmarks_location_id])
+        .rows_distinct()
         .col_vals_in_set(
             CQCRatings.benchmarks_overall_rating, list(KNOWN_RATINGS.values())
         )

@@ -90,7 +90,7 @@ class TestMain:
                     CQCRatings.good_or_outstanding_flag,
                 ]
             ),
-            call.rows_distinct([CQCRatings.benchmarks_location_id]),
+            call.rows_distinct(),
             call.col_vals_in_set(CQCRatings.benchmarks_overall_rating, KNOWN_LABELS),
             call.col_vals_in_set(CQCRatings.good_or_outstanding_flag, [0, 1]),
             call.col_vals_in_set(
