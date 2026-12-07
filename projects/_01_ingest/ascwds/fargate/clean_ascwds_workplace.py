@@ -245,7 +245,7 @@ def main(
 
     workplace_lf = wUtils.null_slv_job_roles_when_not_known(workplace_lf)
 
-    # Negative job role values must be seen before bounding nulls them.
+    # Bounding nulls -2, which the not-known nulling above must see first.
     workplace_lf = workplace_lf.with_columns(
         bounds.filled_posts_expr,
         bounds.slv_expr,

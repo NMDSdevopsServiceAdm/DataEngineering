@@ -377,11 +377,7 @@ def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
             cs.by_name(total, require_all=False) | job_role_columns
         ).as_expr()
         null_expressions.append(
-            pl.when(
-                pl.any_horizontal(
-                    total_and_job_roles.is_in(not_known_values)
-                )
-            )
+            pl.when(pl.any_horizontal(total_and_job_roles.is_in(not_known_values)))
             .then(None)
             .otherwise(job_role_columns)
             .name.keep()
