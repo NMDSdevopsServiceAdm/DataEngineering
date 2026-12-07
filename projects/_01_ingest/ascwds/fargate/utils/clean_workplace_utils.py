@@ -305,13 +305,21 @@ def apply_data_corrections(lf: pl.LazyFrame) -> pl.LazyFrame:
 class BoundingExpressions:
     """Create Polars expressions that bound workplace metrics to valid ranges.
 
+    Starters, leavers and vacancies (SLV) job role columns share a lower bound
+    of 0: negative values (e.g. -1) are nulled, while 0 is a valid value.
+
     Attributes:
         filled_posts_bounding_cols (list[str]): Columns used in filled-posts
             estimates needing bounding.
         filled_posts_lower_bound (int): Minimum accepted value for filled-posts
             columns.
+        slv_bounding_cols (pl.selectors.Selector): Selector for SLV job role
+            columns.
+        slv_lower_bound (int): Minimum accepted value for SLV job role columns.
         filled_posts_expr (pl.Expr): Expression that bounds filled-posts
             columns to the valid range, adding a `_bounded` suffix.
+        slv_expr (pl.Expr): Expression that bounds SLV job role columns to the
+            valid range, keeping their names.
     """
 
     filled_posts_bounding_cols: list[str] = [
@@ -320,11 +328,21 @@ class BoundingExpressions:
     ]
     filled_posts_lower_bound: int = 1
 
+    slv_bounding_cols: pl.selectors.Selector = expr.is_slv_job_role_column()
+    slv_lower_bound: int = 0
+
     filled_posts_expr: pl.Expr = (
         pl.when(pl.col(*filled_posts_bounding_cols) >= filled_posts_lower_bound)
         .then(pl.col(*filled_posts_bounding_cols))
         .otherwise(None)
         .name.suffix("_bounded")
+    )
+
+    slv_expr: pl.Expr = (
+        pl.when(slv_bounding_cols.as_expr() >= slv_lower_bound)
+        .then(slv_bounding_cols)
+        .otherwise(None)
+        .name.keep()
     )
 
 
@@ -337,8 +355,9 @@ def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
     unpopulated roles auto-populate as 0 which could be a false zero. Each
     measure is handled independently.
 
-    A value is not known when it is negative (-1/-2) or 999 (a proxy for not
-    known). 0 and null values are left as is.
+    A value is not known when it is -2 (not known) or 999 (a proxy for not
+    known). All other values, including -1, 0 and null, are left as is. Must run before
+    negative job role values are bounded to null.
 
     Args:
         lf (pl.LazyFrame): Workplace LazyFrame with integer total and job role columns.
@@ -351,7 +370,7 @@ def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
         AWPClean.total_leavers: cs.starts_with("jr") & cs.ends_with("stop"),
         AWPClean.total_vacancies: cs.starts_with("jr") & cs.ends_with("vacy"),
     }
-    not_known_value = 999
+    not_known_values = [-2, 999]
 
     null_expressions = []
     for total, job_role_columns in total_to_job_role_columns.items():
@@ -361,7 +380,7 @@ def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
         null_expressions.append(
             pl.when(
                 pl.any_horizontal(
-                    (total_and_job_roles < 0) | (total_and_job_roles == not_known_value)
+                    total_and_job_roles.is_in(not_known_values)
                 )
             )
             .then(None)

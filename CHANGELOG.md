@@ -65,6 +65,7 @@ All notable changes to this project will be documented in this file.
 - Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
+- Fixed ASC-WDS workplace cleaning nulling starters, leavers and vacancies job roles when a value is -1: only -2 or 999 now nulls a measure, and remaining negative values are then bounded to null.
 - Fixed the Flatten CQC Ratings good or outstanding flag so null-rated rows no longer set a location's flag to 0.
 - Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates.
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.

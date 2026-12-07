@@ -1573,6 +1573,13 @@ class CleanWorkplaceUtilsTestCase:
 
 
 @dataclass
+class JobRoleExpressionBoundsTestCase:
+    id: str
+    input_data: dict[str, Any]
+    expected_data: dict[str, Any]
+
+
+@dataclass
 class NullSlvJobRolesTestCase:
     id: str
     input_data: dict[str, Any]
@@ -2275,22 +2282,35 @@ class TestCleanAscwdsWorkplaceUtilsData:
 
     null_slv_job_roles_when_not_known_test_cases = [
         NullSlvJobRolesTestCase(
-            id="nulls_job_roles_when_total_is_negative",
+            id="nulls_job_roles_when_total_is_minus_two",
             input_data={
-                AWPClean.total_starters: [-1, -2],
-                AWPClean.total_leavers: [-1, -2],
-                AWPClean.total_vacancies: [-1, -2],
-                AWPClean.job_role_01_starters: [1, 2],
-                AWPClean.job_role_01_leavers: [1, 2],
-                AWPClean.job_role_01_vacancies: [1, 2],
+                AWPClean.total_starters: [-2],
+                AWPClean.total_leavers: [-2],
+                AWPClean.total_vacancies: [-2],
+                AWPClean.job_role_01_starters: [1],
+                AWPClean.job_role_01_leavers: [1],
+                AWPClean.job_role_01_vacancies: [1],
             },
             expected_data={
-                AWPClean.total_starters: [-1, -2],
-                AWPClean.total_leavers: [-1, -2],
-                AWPClean.total_vacancies: [-1, -2],
-                AWPClean.job_role_01_starters: [None, None],
-                AWPClean.job_role_01_leavers: [None, None],
-                AWPClean.job_role_01_vacancies: [None, None],
+                AWPClean.total_starters: [-2],
+                AWPClean.total_leavers: [-2],
+                AWPClean.total_vacancies: [-2],
+                AWPClean.job_role_01_starters: [None],
+                AWPClean.job_role_01_leavers: [None],
+                AWPClean.job_role_01_vacancies: [None],
+            },
+        ),
+        NullSlvJobRolesTestCase(
+            id="keeps_job_roles_when_total_or_job_role_is_minus_one",
+            input_data={
+                AWPClean.total_leavers: [-1],
+                AWPClean.job_role_01_leavers: [-1],
+                AWPClean.job_role_02_leavers: [5],
+            },
+            expected_data={
+                AWPClean.total_leavers: [-1],
+                AWPClean.job_role_01_leavers: [-1],
+                AWPClean.job_role_02_leavers: [5],
             },
         ),
         NullSlvJobRolesTestCase(
@@ -2334,7 +2354,7 @@ class TestCleanAscwdsWorkplaceUtilsData:
         NullSlvJobRolesTestCase(
             id="only_nulls_job_roles_of_the_measure_with_unknown_total",
             input_data={
-                AWPClean.total_starters: [-1],
+                AWPClean.total_starters: [-2],
                 AWPClean.total_leavers: [3],
                 AWPClean.total_vacancies: [3],
                 AWPClean.job_role_01_starters: [1],
@@ -2343,7 +2363,7 @@ class TestCleanAscwdsWorkplaceUtilsData:
                 AWPClean.job_role_01_employees: [4],
             },
             expected_data={
-                AWPClean.total_starters: [-1],
+                AWPClean.total_starters: [-2],
                 AWPClean.total_leavers: [3],
                 AWPClean.total_vacancies: [3],
                 AWPClean.job_role_01_starters: [None],
@@ -2398,10 +2418,10 @@ class TestCleanAscwdsWorkplaceUtilsData:
             },
         ),
         NullSlvJobRolesTestCase(
-            id="nulls_measure_when_one_job_role_is_negative",
+            id="nulls_measure_when_one_job_role_is_minus_two",
             input_data={
                 AWPClean.total_leavers: [4],
-                AWPClean.job_role_01_leavers: [-1],
+                AWPClean.job_role_01_leavers: [-2],
                 AWPClean.job_role_02_leavers: [4],
             },
             expected_data={
@@ -2456,10 +2476,10 @@ class TestCleanAscwdsWorkplaceUtilsData:
             },
         ),
         NullSlvJobRolesTestCase(
-            id="nulls_measure_when_total_is_zero_and_one_job_role_is_negative",
+            id="nulls_measure_when_total_is_zero_and_one_job_role_is_minus_two",
             input_data={
                 AWPClean.total_starters: [0],
-                AWPClean.job_role_01_starters: [-1],
+                AWPClean.job_role_01_starters: [-2],
                 AWPClean.job_role_02_starters: [0],
             },
             expected_data={
@@ -2501,6 +2521,24 @@ class TestCleanAscwdsWorkplaceUtilsData:
                 AWPClean.job_role_02_starters: [None],
                 AWPClean.job_role_03_starters: [3],
             },
+        ),
+    ]
+
+    job_role_expression_bounds_test_cases = [
+        JobRoleExpressionBoundsTestCase(
+            id="allows_zero_at_lower_bound_for_slv_column",
+            input_data={AWPClean.job_role_01_starters: 0},
+            expected_data={AWPClean.job_role_01_starters: 0},
+        ),
+        JobRoleExpressionBoundsTestCase(
+            id="nulls_slv_value_below_lower_bound",
+            input_data={AWPClean.job_role_01_starters: -1},
+            expected_data={AWPClean.job_role_01_starters: None},
+        ),
+        JobRoleExpressionBoundsTestCase(
+            id="does_not_bound_non_slv_job_role_columns",
+            input_data={AWPClean.job_role_01_employees: -1},
+            expected_data={AWPClean.job_role_01_employees: -1},
         ),
     ]
 
