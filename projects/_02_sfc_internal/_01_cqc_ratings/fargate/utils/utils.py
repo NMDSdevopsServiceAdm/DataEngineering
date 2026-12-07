@@ -454,18 +454,19 @@ def add_latest_rating_flag_column(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Flags the latest rating per location as 1, otherwise 0.
 
-    Latest is the newest `rating_date`, then `assessment_date`, nulls last. Rows tied
-    on both dates are ordered by the remaining columns so exactly one row per location
-    is flagged whatever the input order; this tie-break isn't a business rule. Sorting
-    on every remaining column is cheap at this dataset's size (about 100k rows).
+    Latest is the newest `rating_date`, then `assessment_date`, nulls last. Ties on
+    both go to "Current" over "Historic". Rows still tied are ordered by the remaining
+    columns so exactly one row per location is flagged whatever the input order; this
+    isn't a business rule. Sorting on every remaining column is cheap at this
+    dataset's size (about 100k rows).
 
     Sorts by location and newest first, so the output row order is not the input
     order. The sort and `.over()` aren't covered by the streaming engine.
 
     Args:
-        lf (pl.LazyFrame): CQC ratings with `location_id`, `rating_date` and
-            `assessment_date` columns. `assessment_date` is compared as a string, so
-            it must be ISO format.
+        lf (pl.LazyFrame): CQC ratings with `location_id`, `rating_date`,
+            `assessment_date` and `current_or_historic` columns. `assessment_date` is
+            compared as a string, so it must be ISO format.
 
     Returns:
         pl.LazyFrame: The input with a `latest_rating_flag` Int32 column.
@@ -473,12 +474,25 @@ def add_latest_rating_flag_column(lf: pl.LazyFrame) -> pl.LazyFrame:
     tie_break_columns = [
         column
         for column in lf.collect_schema().names()
-        if column not in (CQCL.location_id, CQCRatings.date, CQCL.assessment_date)
+        if column
+        not in (
+            CQCL.location_id,
+            CQCRatings.date,
+            CQCL.assessment_date,
+            CQCRatings.current_or_historic,
+        )
     ]
 
     return lf.sort(
-        [CQCL.location_id, CQCRatings.date, CQCL.assessment_date, *tie_break_columns],
-        descending=[False, True, True, *[False] * len(tie_break_columns)],
+        [
+            CQCL.location_id,
+            CQCRatings.date,
+            CQCL.assessment_date,
+            pl.col(CQCRatings.current_or_historic)
+            == CQCCurrentOrHistoricValues.current,
+            *tie_break_columns,
+        ],
+        descending=[False, True, True, True, *[False] * len(tie_break_columns)],
         nulls_last=True,
     ).with_columns(
         (pl.int_range(pl.len()).over(CQCL.location_id) == 0)
