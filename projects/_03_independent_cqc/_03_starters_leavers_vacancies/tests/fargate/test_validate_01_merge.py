@@ -6,6 +6,9 @@ import polars as pl
 import projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.validate_01_merge as job
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
 from utils.column_values.categorical_columns_by_dataset import (
+    EstimatedIndCQCFilledPostsByJobRoleCategoricalValues as CatValues,
+)
+from utils.column_values.categorical_columns_by_dataset import (
     SLVPrepareCategoricalValues,
 )
 
@@ -16,11 +19,19 @@ class TestMain:
     def setup_method(self):
         source_schema = {
             IndCqcColumns.location_id: pl.String,
+            IndCqcColumns.provider_id: pl.String,
+            IndCqcColumns.primary_service_type: pl.String,
+            IndCqcColumns.current_region: pl.String,
+            IndCqcColumns.current_cssr: pl.String,
             IndCqcColumns.published_job_role_label: pl.String,
         }
         source_rows = [
             (
                 "1-001",
+                "1-1001",
+                CatValues.primary_service_type_column_values.categorical_values[0],
+                CatValues.current_region_column_values.categorical_values[0],
+                CatValues.current_cssr_column_values.categorical_values[0],
                 SLVPrepareCategoricalValues.published_job_role_labels_column_values.categorical_values[
                     0
                 ],
@@ -69,6 +80,7 @@ class TestMain:
 
         assert assertion_types_present == {
             "row_count_match",
+            "col_vals_not_null",
             "col_vals_in_set",
             "specially",
         }
