@@ -60,6 +60,7 @@ All notable changes to this project will be documented in this file.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
 - Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
+- Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
