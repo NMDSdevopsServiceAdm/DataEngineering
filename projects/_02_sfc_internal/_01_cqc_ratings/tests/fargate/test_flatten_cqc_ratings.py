@@ -2,6 +2,7 @@ from unittest.mock import Mock, call, patch
 
 import polars as pl
 import polars.testing as pl_testing
+import pytest
 
 import projects._02_sfc_internal._01_cqc_ratings.fargate.flatten_cqc_ratings as job
 from projects._02_sfc_internal.unittest_data.polars_sfc_test_file_data import (
@@ -23,6 +24,7 @@ class TestMain:
     @patch(f"{PATCH_PATH}.rUtils.add_good_and_outstanding_flag_column")
     @patch(f"{PATCH_PATH}.rUtils.add_location_id_hash")
     @patch(f"{PATCH_PATH}.rUtils.create_standard_ratings_dataset")
+    @patch(f"{PATCH_PATH}.rUtils.raise_on_unknown_ratings")
     @patch(f"{PATCH_PATH}.rUtils.add_numerical_ratings")
     @patch(f"{PATCH_PATH}.rUtils.add_latest_rating_flag_column")
     @patch(f"{PATCH_PATH}.rUtils.remove_blank_and_duplicate_rows")
@@ -45,6 +47,7 @@ class TestMain:
         remove_blank_and_duplicate_rows_mock: Mock,
         add_latest_rating_flag_column_mock: Mock,
         add_numerical_ratings_mock: Mock,
+        raise_on_unknown_ratings_mock: Mock,
         create_standard_ratings_dataset_mock: Mock,
         add_location_id_hash_mock: Mock,
         add_good_and_outstanding_flag_column_mock: Mock,
@@ -115,7 +118,10 @@ class TestMain:
         add_numerical_ratings_mock.assert_called_once_with(
             add_latest_rating_flag_column_mock.return_value
         )
-        ratings_lf_mock = add_numerical_ratings_mock.return_value
+        collected_ratings_mock = add_numerical_ratings_mock.return_value.collect
+        collected_ratings_mock.assert_called_once_with()
+        ratings_lf_mock = collected_ratings_mock.return_value.lazy.return_value
+        raise_on_unknown_ratings_mock.assert_called_once_with(ratings_lf_mock)
 
         create_standard_ratings_dataset_mock.assert_called_once_with(ratings_lf_mock)
         add_location_id_hash_mock.assert_called_once_with(
@@ -208,3 +214,31 @@ class TestMain:
         pl_testing.assert_frame_equal(
             expected_benchmark_lf, sinks["benchmark_dest/"], check_row_order=False
         )
+
+    @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_raises_before_sinking_when_rating_label_is_unknown(
+        self, scan_parquet_mock: Mock, sink_to_parquet_mock: Mock
+    ):
+        scan_parquet_mock.side_effect = [
+            pl.LazyFrame(
+                Data.main_snapshot_rows,
+                schema=Schemas.main_snapshot_schema,
+                orient="row",
+            ),
+            pl.LazyFrame(
+                Data.main_unknown_rating_delta_rows,
+                schema=Schemas.main_delta_schema,
+                orient="row",
+            ),
+            pl.LazyFrame(
+                Data.main_ascwds_workplace_rows,
+                schema=Schemas.main_ascwds_workplace_schema,
+                orient="row",
+            ),
+        ]
+
+        with pytest.raises(ValueError, match="Excellent"):
+            job.main("snapshot/", "delta/", "ascwds/", "ratings/", "benchmark/")
+
+        sink_to_parquet_mock.assert_not_called()

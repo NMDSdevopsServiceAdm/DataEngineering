@@ -59,6 +59,17 @@ ASSESSMENT_GRAIN_COLUMNS = [
 OVERALL_SOURCE_PATH = "assessment.ratings.overall"
 ASG_SOURCE_PATH = "assessment.ratings.asg_ratings"
 
+# Normalised (lowercase, single-spaced) label -> canonical label.
+KNOWN_RATINGS = {
+    rating.lower(): rating
+    for rating in (
+        CQCRatingsValues.outstanding,
+        CQCRatingsValues.good,
+        CQCRatingsValues.requires_improvement,
+        CQCRatingsValues.inadequate,
+    )
+}
+
 RATING_COLUMNS = [
     CQCRatings.overall_rating,
     CQCRatings.safe_rating,
@@ -403,33 +414,85 @@ def raise_error_when_assessment_lf_contains_overall_data(
         )
 
 
+def normalise_rating_label(label: pl.Expr) -> pl.Expr:
+    """
+    Trims, collapses repeated spaces and lowercases a rating label.
+
+    Args:
+        label (pl.Expr): String rating label expression.
+
+    Returns:
+        pl.Expr: The normalised label, for matching against `KNOWN_RATINGS`.
+    """
+    return label.str.strip_chars().str.replace_all(r"\s+", " ").str.to_lowercase()
+
+
 def recode_unknown_codes_to_null(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Sets unknown rating labels (e.g. "No published rating") and empty strings to null.
+    Standardises known ratings and sets listed unknown labels to null.
 
-    Only the overall and key question rating columns are changed.
+    Known ratings match ignoring case and extra spaces and are output in canonical
+    form. Unlisted labels are kept, for `raise_on_unknown_ratings` to catch. Only the
+    overall and key question rating columns change.
 
     Args:
         lf (pl.LazyFrame): CQC ratings with the overall and key question rating
             columns.
 
     Returns:
-        pl.LazyFrame: The input with unknown ratings set to null.
+        pl.LazyFrame: The input with ratings standardised and unknown labels null.
     """
     unknown_labels = [
-        "Inspected but not rated",
-        "No published rating",
-        "Insufficient evidence to rate",
-        "Evidence requirements partially / not yet scored",
-        "No Approved Rating",
+        "inspected but not rated",
+        "no published rating",
+        "insufficient evidence to rate",
+        "evidence requirements partially / not yet scored",
+        "no approved rating",
+        "regulations met",
+        "not all regulations met",
         "",
     ]
 
+    rating = pl.col(RATING_COLUMNS)
+    normalised_rating = normalise_rating_label(rating)
+
     return lf.with_columns(
-        pl.when(~pl.col(RATING_COLUMNS).is_in(unknown_labels)).then(
-            pl.col(RATING_COLUMNS)
+        pl.when(~normalised_rating.is_in(unknown_labels)).then(
+            normalised_rating.replace_strict(
+                KNOWN_RATINGS, default=rating, return_dtype=pl.String
+            )
         )
     )
+
+
+def raise_on_unknown_ratings(lf: pl.LazyFrame) -> None:
+    """
+    Raises if any rating column holds a non-null value outside the known ratings.
+
+    Only the distinct offending values are collected, a tiny result.
+
+    Args:
+        lf (pl.LazyFrame): CQC ratings with the overall and key question rating
+            columns.
+
+    Raises:
+        ValueError: If a rating column holds a value not in `KNOWN_RATINGS`.
+    """
+    unknown_ratings = (
+        lf.select(RATING_COLUMNS)
+        .unpivot(value_name=CQCL.rating)
+        .filter(
+            pl.col(CQCL.rating).is_not_null()
+            & ~pl.col(CQCL.rating).is_in(list(KNOWN_RATINGS.values()))
+        )
+        .select(pl.col(CQCL.rating).unique().sort())
+        .collect()
+        .get_column(CQCL.rating)
+        .to_list()
+    )
+
+    if unknown_ratings:
+        raise ValueError(f"Rating columns contain unknown labels: {unknown_ratings}")
 
 
 def remove_blank_and_duplicate_rows(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -505,9 +568,9 @@ def add_numerical_ratings(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds a numerical value for each rating column and a total of the key questions.
 
-    Ratings are matched ignoring case: Outstanding 4, Good 3, Requires improvement 2,
-    Inadequate 1. Null or unrecognised ratings are 0. The total sums the five key
-    question values and excludes the overall value.
+    Ratings match ignoring case and extra spaces: Outstanding 4, Good 3, Requires
+    improvement 2, Inadequate 1. Null or unrecognised ratings are 0. The total sums
+    the five key question values, excluding overall.
 
     Args:
         lf (pl.LazyFrame): CQC ratings with the overall and key question rating
@@ -517,11 +580,15 @@ def add_numerical_ratings(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: The input with a value column per rating column and
             `total_rating_value`, all Int32.
     """
+    canonical_values = {
+        CQCRatingsValues.outstanding: 4,
+        CQCRatingsValues.good: 3,
+        CQCRatingsValues.requires_improvement: 2,
+        CQCRatingsValues.inadequate: 1,
+    }
     rating_values = {
-        CQCRatingsValues.outstanding.lower(): 4,
-        CQCRatingsValues.good.lower(): 3,
-        CQCRatingsValues.requires_improvement.lower(): 2,
-        CQCRatingsValues.inadequate.lower(): 1,
+        normalised: canonical_values[canonical]
+        for normalised, canonical in KNOWN_RATINGS.items()
     }
     # Same order as RATING_COLUMNS, overall first.
     value_columns = [
@@ -535,8 +602,7 @@ def add_numerical_ratings(lf: pl.LazyFrame) -> pl.LazyFrame:
     key_question_value_columns = value_columns[1:]
 
     return lf.with_columns(
-        pl.col(rating_column)
-        .str.to_lowercase()
+        normalise_rating_label(pl.col(rating_column))
         .replace_strict(rating_values, default=0, return_dtype=pl.Int32)
         .alias(value_column)
         for rating_column, value_column in zip(RATING_COLUMNS, value_columns)
