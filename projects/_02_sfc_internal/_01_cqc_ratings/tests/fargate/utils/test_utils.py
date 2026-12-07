@@ -564,15 +564,15 @@ add_good_and_outstanding_flag_column_cases = [
         expected_rows=Data.expected_add_good_and_outstanding_flag_two_locations_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="flags_zero_when_overall_rating_value_is_null",
-        expected_rows=Data.expected_add_good_and_outstanding_flag_null_rows,
+        id="flags_zero_when_all_rows_are_null_rated",
+        expected_rows=Data.expected_add_good_and_outstanding_flag_all_null_rated_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="ignores_null_when_other_rating_is_good",
+        id="flags_one_when_good_and_null_rated",
         expected_rows=Data.expected_add_good_and_outstanding_flag_null_and_good_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="ignores_null_when_other_rating_is_below_good",
+        id="flags_zero_when_requires_improvement_and_null_rated",
         expected_rows=Data.expected_add_good_and_outstanding_flag_null_and_below_good_rows,
     ),
 ]

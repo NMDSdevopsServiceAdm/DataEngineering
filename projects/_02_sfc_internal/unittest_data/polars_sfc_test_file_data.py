@@ -1222,31 +1222,33 @@ class FlattenCQCRatings:
         ("1-002", date(2024, 4, 1), None, "Current", 1),
     ]
 
-    expected_add_good_and_outstanding_flag_good_rows = [("1-001", 3, 1)]
+    expected_add_good_and_outstanding_flag_good_rows = [("1-001", "Good", 3, 1)]
 
     expected_add_good_and_outstanding_flag_below_good_rows = [
-        ("1-001", 4, 0),
-        ("1-001", 2, 0),
+        ("1-001", "Outstanding", 4, 0),
+        ("1-001", "Requires improvement", 2, 0),
     ]
 
     # Rows of the two locations alternate to show each location is flagged on its own.
     expected_add_good_and_outstanding_flag_two_locations_rows = [
-        ("1-001", 4, 1),
-        ("1-002", 4, 0),
-        ("1-001", 3, 1),
-        ("1-002", 2, 0),
+        ("1-001", "Outstanding", 4, 1),
+        ("1-002", "Outstanding", 4, 0),
+        ("1-001", "Good", 3, 1),
+        ("1-002", "Requires improvement", 2, 0),
     ]
 
-    expected_add_good_and_outstanding_flag_null_rows = [("1-001", None, 0)]
-
-    # Nulls are ignored when taking the minimum rating value.
+    # Null-rated rows have value 0 and are ignored when taking the minimum.
+    expected_add_good_and_outstanding_flag_all_null_rated_rows = [
+        ("1-001", None, 0, 0),
+        ("1-001", None, 0, 0),
+    ]
     expected_add_good_and_outstanding_flag_null_and_good_rows = [
-        ("1-001", 3, 1),
-        ("1-001", None, 1),
+        ("1-001", "Good", 3, 1),
+        ("1-001", None, 0, 1),
     ]
     expected_add_good_and_outstanding_flag_null_and_below_good_rows = [
-        ("1-001", 2, 0),
-        ("1-001", None, 0),
+        ("1-001", "Requires improvement", 2, 0),
+        ("1-001", None, 0, 0),
     ]
 
     join_establishment_ids_matching_ratings_rows = [("1-001", "Good")]

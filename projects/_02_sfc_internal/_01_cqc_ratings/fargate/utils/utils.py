@@ -539,12 +539,12 @@ def add_good_and_outstanding_flag_column(
     """
     Flags locations whose lowest overall rating value is good (3) or better.
 
-    The flag is set on every row of a location. A location with no overall rating
-    value is flagged 0.
+    Only rows with an overall rating are considered. The flag is set on every row
+    of a location. A location with no rated rows is flagged 0.
 
     Args:
         benchmark_ratings_lf (pl.LazyFrame): Current ratings containing the columns
-            location_id and overall_rating_value.
+            location_id, overall_rating and overall_rating_value.
 
     Returns:
         pl.LazyFrame: The input with an additional Int32 column flagging locations
@@ -554,7 +554,10 @@ def add_good_and_outstanding_flag_column(
 
     return benchmark_ratings_lf.with_columns(
         pl.when(
-            pl.col(CQCRatings.overall_rating_value).min().over(CQCL.location_id)
+            pl.col(CQCRatings.overall_rating_value)
+            .filter(pl.col(CQCRatings.overall_rating).is_not_null())
+            .min()
+            .over(CQCL.location_id)
             >= good_rating_value
         )
         .then(1)

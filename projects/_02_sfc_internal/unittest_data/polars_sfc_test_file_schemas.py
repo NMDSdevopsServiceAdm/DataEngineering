@@ -585,6 +585,7 @@ class FlattenCQCRatings:
     add_good_and_outstanding_flag_schema = pl.Schema(
         [
             (CQCL.location_id, pl.String),
+            (CQCRatingsColumns.overall_rating, pl.String),
             (CQCRatingsColumns.overall_rating_value, pl.Int32),
         ]
     )
