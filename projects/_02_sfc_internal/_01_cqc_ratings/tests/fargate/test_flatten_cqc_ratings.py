@@ -24,6 +24,7 @@ class TestMain:
     @patch(f"{PATCH_PATH}.rUtils.add_good_and_outstanding_flag_column")
     @patch(f"{PATCH_PATH}.rUtils.add_location_id_hash")
     @patch(f"{PATCH_PATH}.rUtils.create_standard_ratings_dataset")
+    @patch(f"{PATCH_PATH}.rUtils.raise_on_unknown_ratings")
     @patch(f"{PATCH_PATH}.rUtils.add_numerical_ratings")
     @patch(f"{PATCH_PATH}.rUtils.add_latest_rating_flag_column")
     @patch(f"{PATCH_PATH}.rUtils.remove_blank_and_duplicate_rows")
@@ -46,6 +47,7 @@ class TestMain:
         remove_blank_and_duplicate_rows_mock: Mock,
         add_latest_rating_flag_column_mock: Mock,
         add_numerical_ratings_mock: Mock,
+        raise_on_unknown_ratings_mock: Mock,
         create_standard_ratings_dataset_mock: Mock,
         add_location_id_hash_mock: Mock,
         add_good_and_outstanding_flag_column_mock: Mock,
@@ -116,7 +118,10 @@ class TestMain:
         add_numerical_ratings_mock.assert_called_once_with(
             add_latest_rating_flag_column_mock.return_value
         )
-        ratings_lf_mock = add_numerical_ratings_mock.return_value
+        collected_ratings_mock = add_numerical_ratings_mock.return_value.collect
+        collected_ratings_mock.assert_called_once_with()
+        ratings_lf_mock = collected_ratings_mock.return_value.lazy.return_value
+        raise_on_unknown_ratings_mock.assert_called_once_with(ratings_lf_mock)
 
         create_standard_ratings_dataset_mock.assert_called_once_with(ratings_lf_mock)
         add_location_id_hash_mock.assert_called_once_with(
