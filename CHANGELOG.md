@@ -65,7 +65,7 @@ All notable changes to this project will be documented in this file.
 - Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
-- Fixed the good or outstanding flag in the Flatten CQC Ratings job so null-rated current rows no longer set a location's flag to 0, and copied its CQC source datasets into branch buckets in CircleCI.
+- Fixed the Flatten CQC Ratings good or outstanding flag so null-rated rows no longer set a location's flag to 0, and copied its source datasets into branch buckets.
 - Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates.
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.
