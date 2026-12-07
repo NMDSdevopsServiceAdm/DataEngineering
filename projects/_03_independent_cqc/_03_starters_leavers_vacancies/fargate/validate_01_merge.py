@@ -55,26 +55,19 @@ def main(
             expected_row_count,
             brief=f"Expects {expected_row_count} rows",
         )
+        # provider_id, carried from the employment status estimates
+        .col_vals_not_null(
+            IndCqcColumns.provider_id,
+            brief="provider_id has no nulls",
+        )
         # categorical - confirms published_job_role_label, one of this merge's
         # join keys, retained valid values through the join
         .col_vals_in_set(
             IndCqcColumns.published_job_role_label,
             SLVPrepareCategoricalValues.published_job_role_labels_column_values.categorical_values,
         )
-        .specially(
-            vl.is_unique_count_equal(
-                IndCqcColumns.published_job_role_label,
-                SLVPrepareCategoricalValues.published_job_role_labels_column_values.count_of_categorical_values,
-            ),
-            brief=f"{IndCqcColumns.published_job_role_label} should have exactly "
-            f"{SLVPrepareCategoricalValues.published_job_role_labels_column_values.count_of_categorical_values} distinct values",
-        )
-        # descriptive columns carried from the employment status estimates;
-        # col_vals_in_set has no na_pass, so it also enforces completeness
-        .col_vals_not_null(
-            IndCqcColumns.provider_id,
-            brief="provider_id has no nulls",
-        )
+        # categorical - descriptive columns carried from the employment status
+        # estimates; col_vals_in_set has no na_pass, so it also enforces completeness
         .col_vals_in_set(
             IndCqcColumns.primary_service_type,
             CatValues.primary_service_type_column_values.categorical_values,
@@ -89,6 +82,38 @@ def main(
             IndCqcColumns.current_cssr,
             CatValues.current_cssr_column_values.categorical_values,
             brief="current_cssr is one of the expected local authorities",
+        )
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.published_job_role_label,
+                SLVPrepareCategoricalValues.published_job_role_labels_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.published_job_role_label} should have exactly "
+            f"{SLVPrepareCategoricalValues.published_job_role_labels_column_values.count_of_categorical_values} distinct values",
+        )
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.primary_service_type,
+                CatValues.primary_service_type_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.primary_service_type} should have exactly "
+            f"{CatValues.primary_service_type_column_values.count_of_categorical_values} distinct values",
+        )
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.current_region,
+                CatValues.current_region_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.current_region} should have exactly "
+            f"{CatValues.current_region_column_values.count_of_categorical_values} distinct values",
+        )
+        .specially(
+            vl.is_unique_count_equal(
+                IndCqcColumns.current_cssr,
+                CatValues.current_cssr_column_values.count_of_categorical_values,
+            ),
+            brief=f"{IndCqcColumns.current_cssr} should have exactly "
+            f"{CatValues.current_cssr_column_values.count_of_categorical_values} distinct values",
         )
         .interrogate()
     )
