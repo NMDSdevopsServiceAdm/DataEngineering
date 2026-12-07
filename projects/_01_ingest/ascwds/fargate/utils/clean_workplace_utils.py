@@ -348,16 +348,15 @@ class BoundingExpressions:
 
 def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Null starters, leavers and vacancies job role columns where the total or any role is not known.
+    Null a measure's job role columns where its total or any role is not known.
 
-    A workplace's measure is either wholly in or out, so one not known value
-    nulls every job role of that measure, even where some are populated, as
-    unpopulated roles auto-populate as 0 which could be a false zero. Each
-    measure is handled independently.
+    A workplace's measure is wholly in or out: one not known value nulls every
+    role of that measure, as unpopulated roles auto-populate as 0 (a possible
+    false zero). Starters, leavers and vacancies are handled independently.
 
     A value is not known when it is -2 (not known) or 999 (a proxy for not
-    known). All other values, including -1, 0 and null, are left as is. Must run before
-    negative job role values are bounded to null.
+    known). Other values, including -1, 0 and null, are unchanged. Must run
+    before negative job role values are bounded to null.
 
     Args:
         lf (pl.LazyFrame): Workplace LazyFrame with integer total and job role columns.
