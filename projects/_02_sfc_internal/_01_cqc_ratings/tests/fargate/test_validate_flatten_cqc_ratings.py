@@ -1,6 +1,7 @@
 from unittest.mock import Mock, call, patch
 
 import polars as pl
+import pytest
 
 import projects._02_sfc_internal._01_cqc_ratings.fargate.validate_flatten_cqc_ratings as job
 from utils.column_names.cqc_ratings_columns import CQCRatingsColumns as CQCRatings
@@ -112,11 +113,10 @@ class TestMain:
     ):
         mock_data_requests.side_effect = AssertionError
 
-        try:
+        with pytest.raises(AssertionError):
             job.main("bucket", "dr/", "dr_val/", "bm/", "bm_val/")
-        except AssertionError:
-            pass
 
+        mock_data_requests.assert_called_once()
         mock_benchmarks.assert_not_called()
 
 
