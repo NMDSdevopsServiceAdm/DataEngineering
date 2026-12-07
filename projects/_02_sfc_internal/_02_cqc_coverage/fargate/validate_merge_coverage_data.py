@@ -37,7 +37,7 @@ def main(
 
     Args:
         bucket_name (str): the bucket (name only) in which to source the datasets and output the reports to
-            - shoud correspond to workspace / feature branch name
+            - should correspond to workspace / feature branch name
         source_path (str): the merged coverage dataset path to be validated
         reports_path (str): the output path to write the merged coverage reports to
         compare_path (str): path to a dataset to compare against for expected size
