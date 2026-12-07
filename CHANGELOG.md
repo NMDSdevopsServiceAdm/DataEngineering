@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
+- Added validation of the Flatten CQC Ratings data requests and benchmarks outputs to the SfC-Internal step function.
 - Added validation of the three Reconciliation outputs to the SfC-Internal step function.
 - Added a `catch-up` skill that summarises merged work over a date range for an engineer returning from leave, focused on new and changed shared functions.
 - Added `current_cssr` to the Employment Status merged dataset, with a validation check.
@@ -38,6 +39,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Standardised CQC rating labels in Flatten CQC Ratings, nulled "Regulations met" and "Not all regulations met", and raised an error before writing if any rating is unknown.
 - Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
 - Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.
 - Removed unused PySpark utility functions, schemas and their tests and test data.
@@ -61,8 +63,11 @@ All notable changes to this project will be documented in this file.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
 - Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
+- Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
+- Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates.
+- Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
 - Fixed implausible start dates in the Hackathon Worker Turnover job: mistyped centuries are corrected, and dates after the import date or implying a start age under 16 are nulled before and after imputation. Removed `startage` from the output.
 
 
