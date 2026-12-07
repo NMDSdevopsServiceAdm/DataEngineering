@@ -17,36 +17,38 @@ class TestMain:
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.wUtils.merge_legacy_job_role_columns")
+    @patch(f"{PATCH_PATH}.wUtils.null_slv_job_roles_when_not_known")
     @patch(f"{PATCH_PATH}.expr.is_slv_job_role_column")
     @patch(f"{PATCH_PATH}.utils.discover_combined_schema")
     @patch(f"{PATCH_PATH}.wUtils.remove_rows_with_duplicate_location_ids")
     @patch(f"{PATCH_PATH}.wUtils.create_purge_date_columns")
-    @patch(f"{PATCH_PATH}.cUtils.apply_categorical_labels")
     @patch(f"{PATCH_PATH}.wUtils.create_clean_main_service_id_column")
+    @patch(f"{PATCH_PATH}.cUtils.apply_categorical_labels")
     @patch(f"{PATCH_PATH}.cUtils.build_labels_lf")
     @patch(f"{PATCH_PATH}.cUtils.column_to_date")
     @patch(f"{PATCH_PATH}.cUtils.cast_date_strings_to_dates")
     @patch(f"{PATCH_PATH}.wUtils.null_duplicate_establishment_numeric_data")
-    @patch(f"{PATCH_PATH}.wUtils.exclude_test_accounts_filter")
     @patch(f"{PATCH_PATH}.wUtils.recheck_duplicate_establishments")
+    @patch(f"{PATCH_PATH}.wUtils.exclude_test_accounts_filter")
     @patch(f"{PATCH_PATH}.wUtils.apply_data_corrections")
     @patch(f"{PATCH_PATH}.utils.scan_parquet")
     def test_main_runs(
         self,
         scan_parquet_mock: Mock,
         apply_data_corrections_mock: Mock,
-        recheck_duplicate_establishments_mock: Mock,
         exclude_test_accounts_filter_mock: Mock,
+        recheck_duplicate_establishments_mock: Mock,
         null_duplicate_establishment_numeric_data_mock: Mock,
         cast_date_strings_to_dates_mock: Mock,
         column_to_date_mock: Mock,
         build_labels_lf_mock: Mock,
-        create_clean_main_service_id_column_mock: Mock,
         apply_categorical_labels_mock: Mock,
+        create_clean_main_service_id_column_mock: Mock,
         create_purge_date_columns_mock: Mock,
         remove_rows_with_duplicate_location_ids_mock: Mock,
         discover_combined_schema_mock: Mock,
         is_slv_job_role_column_mock: Mock,
+        null_slv_job_roles_when_not_known_mock: Mock,
         merge_legacy_job_role_columns_mock: Mock,
         sink_to_parquet_mock: Mock,
     ):
@@ -76,8 +78,8 @@ class TestMain:
         )
 
         apply_data_corrections_mock.assert_called_once()
-        recheck_duplicate_establishments_mock.assert_called_once()
         exclude_test_accounts_filter_mock.assert_called_once()
+        recheck_duplicate_establishments_mock.assert_called_once()
         assert null_duplicate_establishment_numeric_data_mock.call_count == 2
         first_duplicates_lf = (
             null_duplicate_establishment_numeric_data_mock.call_args_list[0].args[1]
@@ -94,7 +96,6 @@ class TestMain:
         )
         cast_date_strings_to_dates_mock.assert_called_once()
         column_to_date_mock.assert_called_once()
-        create_clean_main_service_id_column_mock.assert_called_once()
         build_labels_lf_mock.assert_called_once_with(
             {
                 job.AWPClean.establishment_type: job.ESTABLISHMENT_TYPE_CODE_TO_LABEL,
@@ -105,10 +106,12 @@ class TestMain:
             }
         )
         apply_categorical_labels_mock.assert_called_once()
+        create_clean_main_service_id_column_mock.assert_called_once()
         create_purge_date_columns_mock.assert_called_once()
         remove_rows_with_duplicate_location_ids_mock.assert_called_once()
         discover_combined_schema_mock.assert_called_once_with(self.WORKPLACE_SOURCE)
         assert is_slv_job_role_column_mock.call_count == 2
+        null_slv_job_roles_when_not_known_mock.assert_called_once()
         merge_legacy_job_role_columns_mock.assert_called_once_with(
             ANY, job.legacy_job_roles_dict
         )
