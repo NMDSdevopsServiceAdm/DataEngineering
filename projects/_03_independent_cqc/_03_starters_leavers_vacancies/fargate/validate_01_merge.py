@@ -7,6 +7,9 @@ from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
 from utils.column_values.categorical_columns_by_dataset import (
+    EstimatedIndCQCFilledPostsByJobRoleCategoricalValues as CatValues,
+)
+from utils.column_values.categorical_columns_by_dataset import (
     SLVPrepareCategoricalValues,
 )
 
@@ -18,11 +21,11 @@ COMPARE_COLS_TO_IMPORT = [
 def main(
     bucket_name: str, source_path: str, compare_path: str, reports_path: str
 ) -> None:
-    """Validates a dataset according to a set of provided rules and produces a
-        summary report as well as failure outputs.
+    """Validates the merged dataset and writes a summary report and failure outputs.
 
     The merge left-joins prepared workplace data onto the employment status
-    estimates, so the merged output has exactly as many rows as the estimates.
+    estimates, so the output has exactly as many rows as the estimates and
+    carries their descriptive columns.
 
     Args:
         bucket_name (str): the bucket (name only) in which to source the dataset
@@ -65,6 +68,27 @@ def main(
             ),
             brief=f"{IndCqcColumns.published_job_role_label} should have exactly "
             f"{SLVPrepareCategoricalValues.published_job_role_labels_column_values.count_of_categorical_values} distinct values",
+        )
+        # descriptive columns carried from the employment status estimates;
+        # col_vals_in_set has no na_pass, so it also enforces completeness
+        .col_vals_not_null(
+            IndCqcColumns.provider_id,
+            brief="provider_id has no nulls",
+        )
+        .col_vals_in_set(
+            IndCqcColumns.primary_service_type,
+            CatValues.primary_service_type_column_values.categorical_values,
+            brief="primary_service_type is one of the expected values",
+        )
+        .col_vals_in_set(
+            IndCqcColumns.current_region,
+            CatValues.current_region_column_values.categorical_values,
+            brief="current_region is one of the expected ONS regions",
+        )
+        .col_vals_in_set(
+            IndCqcColumns.current_cssr,
+            CatValues.current_cssr_column_values.categorical_values,
+            brief="current_cssr is one of the expected local authorities",
         )
         .interrogate()
     )
