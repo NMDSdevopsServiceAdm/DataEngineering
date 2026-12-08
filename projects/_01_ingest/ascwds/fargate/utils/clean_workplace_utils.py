@@ -328,6 +328,38 @@ class BoundingExpressions:
     )
 
 
+SLV_TOTAL_TO_JOB_ROLE_COLUMNS = {
+    AWPClean.total_starters: cs.starts_with("jr") & cs.ends_with("strt"),
+    AWPClean.total_leavers: cs.starts_with("jr") & cs.ends_with("stop"),
+    AWPClean.total_vacancies: cs.starts_with("jr") & cs.ends_with("vacy"),
+}
+
+
+def recode_slv_job_roles_minus_one_to_zero(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Recode starters, leavers and vacancies job role values of -1 to 0 where the measure's total is known.
+
+    A job role of -1 alongside a total of 0 or more is a zero rather than not
+    known. Where the total is null or negative, -1 is left for
+    `null_slv_job_roles_when_not_known`. Each measure is handled independently.
+
+    Args:
+        lf (pl.LazyFrame): Workplace LazyFrame with integer total and job role columns.
+
+    Returns:
+        pl.LazyFrame: lf with job role values of -1 recoded to 0 where the total is >= 0.
+    """
+    return lf.with_columns(
+        [
+            pl.when((pl.col(total) >= 0) & (job_role_columns == -1))
+            .then(0)
+            .otherwise(job_role_columns)
+            .name.keep()
+            for total, job_role_columns in SLV_TOTAL_TO_JOB_ROLE_COLUMNS.items()
+        ]
+    )
+
+
 def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Null starters, leavers and vacancies job role columns where the total or any role is not known.
@@ -346,15 +378,10 @@ def null_slv_job_roles_when_not_known(lf: pl.LazyFrame) -> pl.LazyFrame:
     Returns:
         pl.LazyFrame: lf with job role columns nulled where the total or any role is not known.
     """
-    total_to_job_role_columns = {
-        AWPClean.total_starters: cs.starts_with("jr") & cs.ends_with("strt"),
-        AWPClean.total_leavers: cs.starts_with("jr") & cs.ends_with("stop"),
-        AWPClean.total_vacancies: cs.starts_with("jr") & cs.ends_with("vacy"),
-    }
     not_known_value = 999
 
     null_expressions = []
-    for total, job_role_columns in total_to_job_role_columns.items():
+    for total, job_role_columns in SLV_TOTAL_TO_JOB_ROLE_COLUMNS.items():
         total_and_job_roles = (
             cs.by_name(total, require_all=False) | job_role_columns
         ).as_expr()
