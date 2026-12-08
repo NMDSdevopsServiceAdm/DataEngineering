@@ -273,7 +273,8 @@ class EstimatedIndCQCFilledPostsCategoricalValues:
         IndCQC.ascwds_filled_posts_source, contains_null_values=True
     )
     estimate_filled_posts_source_column_values = EstimateFilledPostsSource(
-        IndCQC.estimate_filled_posts_source
+        IndCQC.estimate_filled_posts_source,
+        value_to_remove=EstimateFilledPostsSource.imputed_pir_filled_posts_model,
     )
     ct_non_res_filled_post_estimate_source_column_values = (
         CTNonResFilledPostEstimateSource(
@@ -295,7 +296,8 @@ class EstimatedIndCQCFilledPostsByJobRoleCategoricalValues:
         IndCQC.ascwds_filled_posts_source, contains_null_values=True
     )
     estimate_filled_posts_source_column_values = EstimateFilledPostsSource(
-        IndCQC.estimate_filled_posts_source
+        IndCQC.estimate_filled_posts_source,
+        value_to_remove=EstimateFilledPostsSource.imputed_pir_filled_posts_model,
     )
     current_rui_column_values = RUI(IndCQC.current_rural_urban_indicator_2011)
     dormancy_column_values = Dormancy(IndCQC.dormancy, contains_null_values=True)
@@ -315,7 +317,10 @@ class EstimatedIndCQCFilledPostsByJobRoleCategoricalValues:
 class DiagnosticOnKnownFilledPostsCategoricalValues:
     estimate_filled_posts_source_column_values = EstimateFilledPostsSource(
         IndCQC.estimate_filled_posts_source,
-        value_to_remove=EstimateFilledPostsSource.ascwds_pir_merged,
+        value_to_remove=[
+            EstimateFilledPostsSource.ascwds_pir_merged,
+            EstimateFilledPostsSource.imputed_pir_filled_posts_model,
+        ],
     )
 
 
