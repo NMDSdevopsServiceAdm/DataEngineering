@@ -337,17 +337,17 @@ SLV_TOTAL_TO_JOB_ROLE_COLUMNS = {
 
 def recode_slv_job_roles_to_zero(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Recode starters, leavers and vacancies job role values of -1 or null to 0 where the measure's total is known.
+    Recode starters, leavers and vacancies job role values of -1 or null to 0 where the total is >= 0.
 
-    A job role of -1 or null alongside a total of 0 or more is a zero rather
-    than not known. Where the total is null or negative, values are left for
+    With a known total, a -1 or null role is a zero, not unknown. Where the
+    total is null or negative, roles are left for
     `null_slv_job_roles_when_not_known`. Each measure is handled independently.
 
     Args:
         lf (pl.LazyFrame): Workplace LazyFrame with integer total and job role columns.
 
     Returns:
-        pl.LazyFrame: lf with job role values of -1 or null recoded to 0 where the total is >= 0.
+        pl.LazyFrame: lf with job role values recoded.
     """
     return lf.with_columns(
         [
