@@ -2273,9 +2273,9 @@ class TestCleanAscwdsWorkplaceUtilsData:
         ),
     ]
 
-    recode_slv_job_roles_minus_one_to_zero_test_cases = [
+    recode_slv_job_roles_to_zero_test_cases = [
         NullSlvJobRolesTestCase(
-            id="recodes_minus_one_to_zero_when_total_is_zero_or_more",
+            id="recodes_minus_one_to_zero_when_total_known",
             input_data={
                 AWPClean.total_starters: [0, 3],
                 AWPClean.total_leavers: [0, 3],
@@ -2305,14 +2305,36 @@ class TestCleanAscwdsWorkplaceUtilsData:
             },
         ),
         NullSlvJobRolesTestCase(
-            id="keeps_job_role_values_other_than_minus_one",
+            id="keeps_job_role_values_other_than_minus_one_or_null",
             input_data={
-                AWPClean.total_leavers: [5, 5, 5],
-                AWPClean.job_role_01_leavers: [None, 0, 2],
+                AWPClean.total_leavers: [5, 5],
+                AWPClean.job_role_01_leavers: [0, 2],
             },
             expected_data={
-                AWPClean.total_leavers: [5, 5, 5],
-                AWPClean.job_role_01_leavers: [None, 0, 2],
+                AWPClean.total_leavers: [5, 5],
+                AWPClean.job_role_01_leavers: [0, 2],
+            },
+        ),
+        NullSlvJobRolesTestCase(
+            id="recodes_null_to_zero_when_total_is_zero_or_more",
+            input_data={
+                AWPClean.total_leavers: [0, 5],
+                AWPClean.job_role_01_leavers: [None, None],
+            },
+            expected_data={
+                AWPClean.total_leavers: [0, 5],
+                AWPClean.job_role_01_leavers: [0, 0],
+            },
+        ),
+        NullSlvJobRolesTestCase(
+            id="keeps_null_when_total_is_null_or_negative",
+            input_data={
+                AWPClean.total_leavers: [None, -1],
+                AWPClean.job_role_01_leavers: [None, None],
+            },
+            expected_data={
+                AWPClean.total_leavers: [None, -1],
+                AWPClean.job_role_01_leavers: [None, None],
             },
         ),
         NullSlvJobRolesTestCase(
