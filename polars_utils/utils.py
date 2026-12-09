@@ -360,23 +360,8 @@ def coalesce_with_source_labels(
 
 
 def cast_to_schema(schema: dict[str, pl.DataType]) -> list[pl.Expr]:
-    """
-    Cast columns to given schema, except Categorical/Enum columns.
-
-    Categorical/Enum columns are cast in the job that creates them and keep that
-    dtype through parquet, so they are not re-cast here.
-
-    Args:
-        schema (dict[str, pl.DataType]): column names and the dtypes to cast to.
-
-    Returns:
-        list[pl.Expr]: cast expressions for the non-Categorical/Enum columns.
-    """
-    return [
-        pl.col(c).cast(dtype)
-        for c, dtype in schema.items()
-        if dtype.base_type() not in (pl.Categorical, pl.Enum)
-    ]
+    """Cast columns to given schema."""
+    return [pl.col(c).cast(dtype) for c, dtype in schema.items()]
 
 
 def nullify_ct_values_previous_to_first_submission(columns: list) -> list[pl.Expr]:

@@ -556,29 +556,6 @@ class TestCoalesceWithSourceLabels:
         pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class TestCastToSchema:
-    schema = {
-        "number": pl.Int16,
-        "category": pl.Categorical(pl.Categories("test_cast", namespace="test")),
-        "enum": pl.Enum(["a", "b"]),
-    }
-
-    def test_casts_non_categorical_columns_to_schema(self):
-        lf = pl.LazyFrame({"number": [1], "category": ["a"], "enum": ["a"]})
-        returned_schema = lf.with_columns(
-            utils.cast_to_schema(self.schema)
-        ).collect_schema()
-        assert returned_schema["number"] == pl.Int16
-
-    def test_leaves_categorical_and_enum_columns_uncast(self):
-        lf = pl.LazyFrame({"number": [1], "category": ["a"], "enum": ["a"]})
-        returned_schema = lf.with_columns(
-            utils.cast_to_schema(self.schema)
-        ).collect_schema()
-        assert returned_schema["category"] == pl.String
-        assert returned_schema["enum"] == pl.String
-
-
 class TestNullifyCtValuesPreviousToFirstSubmission:
     def test_function_only_nulls_given_columns_when_import_date_before_cutoff(self):
         test_lf = pl.LazyFrame(

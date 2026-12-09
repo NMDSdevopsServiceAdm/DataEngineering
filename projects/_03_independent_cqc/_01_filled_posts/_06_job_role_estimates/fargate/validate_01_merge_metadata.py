@@ -36,6 +36,7 @@ VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.number_of_beds,
     IndCqcColumns.imputed_registration_date,
     IndCqcColumns.ascwds_workplace_import_date,
+    IndCqcColumns.establishment_id,
     IndCqcColumns.ascwds_filled_posts_dedup_clean,
     IndCqcColumns.ascwds_pir_merged,
     IndCqcColumns.ascwds_filtering_rule,
@@ -83,6 +84,9 @@ EXPECTED_SCHEMA = pb.Schema(
         IndCqcColumns.number_of_beds: "Int16",
         IndCqcColumns.imputed_registration_date: "Date",
         IndCqcColumns.ascwds_workplace_import_date: "Date",
+        IndCqcColumns.establishment_id: str(
+            CategoricalColumnTypes.EstablishmentCatType
+        ),
         IndCqcColumns.ascwds_filled_posts_dedup_clean: "Float32",
         IndCqcColumns.ascwds_pir_merged: "Float32",
         IndCqcColumns.ascwds_filtering_rule: str(

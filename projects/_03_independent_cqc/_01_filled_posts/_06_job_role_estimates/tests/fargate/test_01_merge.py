@@ -15,9 +15,11 @@ class MainTests(unittest.TestCase):
     METADATA_DESTINATION = "some/other/destination"
 
     mock_estimate_lf = pl.LazyFrame(
-        schema=job.transformation_columns | job.metadata_columns
+        schema={c: pl.String for c in job.transformation_columns + job.metadata_columns}
     )
-    mock_prepared_job_role_counts_lf = pl.LazyFrame(schema=job.ascwds_columns_to_import)
+    mock_prepared_job_role_counts_lf = pl.LazyFrame(
+        schema={c: pl.String for c in job.ascwds_columns_to_import}
+    )
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.join_estimates_to_ascwds")
@@ -62,3 +64,16 @@ class MainTests(unittest.TestCase):
                 ),
             ]
         )
+
+
+class TestCastDtypes:
+    def test_dtypes_to_cast_exclude_categorical_and_enum_columns(self):
+        dtypes = job.estimates_dtypes | job.ascwds_dtypes
+
+        categorical_columns = [
+            column
+            for column, dtype in dtypes.items()
+            if dtype.base_type() in (pl.Categorical, pl.Enum)
+        ]
+
+        assert categorical_columns == []
