@@ -1,6 +1,7 @@
 import polars as pl
 
 from polars_utils import utils
+from polars_utils.column_types import CategoricalColumnTypes as CatColType
 from polars_utils.filtering_utils import lookback_cap_filter_expr
 from projects._03_independent_cqc._01_filled_posts._06_job_role_estimates.fargate.utils.merge_utils import (
     join_estimates_to_ascwds,
@@ -11,73 +12,32 @@ from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 # in a chunk of this size.
 pl.Config.set_streaming_chunk_size(50000)
 
-metadata_columns = [
-    IndCQC.name,
-    IndCQC.provider_id,
-    IndCQC.brand_id,
-    IndCQC.services_offered,
-    IndCQC.primary_service_type_second_level,
-    IndCQC.care_home,
-    IndCQC.dormancy,
-    IndCQC.number_of_beds,
-    IndCQC.imputed_registration_date,
-    IndCQC.ascwds_workplace_import_date,
-    IndCQC.establishment_id,
-    IndCQC.organisation_id,
-    IndCQC.worker_records_bounded,
-    IndCQC.ascwds_filled_posts_dedup_clean,
-    IndCQC.ascwds_pir_merged,
-    IndCQC.ascwds_filtering_rule,
-    IndCQC.current_ons_import_date,
-    IndCQC.current_cssr,
-    IndCQC.current_region,
-    IndCQC.current_icb,
-    IndCQC.current_rural_urban_indicator_2011,
-    IndCQC.current_lsoa21,
-    IndCQC.current_msoa21,
-    IndCQC.estimate_filled_posts_source,
-    IndCQC.ascwds_filled_posts_source,
-    IndCQC.care_home_model,
-    IndCQC.imputed_posts_care_home_model,
-    IndCQC.imputed_posts_non_res_combined_model,
-    IndCQC.non_res_combined_model,
-    IndCQC.pir_people_directly_employed_dedup,
-    IndCQC.posts_rolling_average_model,
-    IndCQC.ct_care_home_total_employed_imputed,
-    IndCQC.ct_non_res_care_workers_employed_imputed,
-    IndCQC.care_home_status_count,
-]
-transformation_columns = [
-    IndCQC.location_id,
-    IndCQC.cqc_location_import_date,
-    IndCQC.establishment_id,
-    IndCQC.ascwds_workplace_import_date,
-    IndCQC.estimate_filled_posts,
-    IndCQC.estimate_filled_posts_source,
-    IndCQC.primary_service_type,
-    IndCQC.registered_manager_names,
-    IndCQC.ascwds_filled_posts_dedup_clean,
-]
-ascwds_columns_to_import = [
-    IndCQC.ascwds_worker_import_date,
-    IndCQC.establishment_id,
-    IndCQC.main_job_role_clean_labelled,
-    IndCQC.ascwds_job_role_counts,
-]
-
-# Categorical/Enum columns keep the dtype stored in the parquet (checked by the
-# validators), so only the other columns are cast here.
-estimates_dtypes = {
+metadata_columns = {
     IndCQC.name: pl.String,
+    IndCQC.provider_id: CatColType.ProviderCatType,
+    IndCQC.brand_id: CatColType.BrandCatType,
     IndCQC.services_offered: pl.List(pl.String),
+    IndCQC.primary_service_type_second_level: CatColType.PrimaryServiceTypeSecondLevelCatType,
+    IndCQC.care_home: CatColType.CareHomeEnumType,
+    IndCQC.dormancy: CatColType.DormancyEnumType,
     IndCQC.number_of_beds: pl.Int16,
     IndCQC.imputed_registration_date: pl.Date,
     IndCQC.ascwds_workplace_import_date: pl.Date,
+    IndCQC.establishment_id: CatColType.EstablishmentCatType,
     IndCQC.organisation_id: pl.String,
     IndCQC.worker_records_bounded: pl.Int16,
     IndCQC.ascwds_filled_posts_dedup_clean: pl.Float32,
     IndCQC.ascwds_pir_merged: pl.Float32,
+    IndCQC.ascwds_filtering_rule: CatColType.AscwdsFilteringRuleEnumType,
     IndCQC.current_ons_import_date: pl.Date,
+    IndCQC.current_cssr: CatColType.OnsCssrCatType,
+    IndCQC.current_region: CatColType.OnsRegionCatType,
+    IndCQC.current_icb: CatColType.OnsIcbCatType,
+    IndCQC.current_rural_urban_indicator_2011: CatColType.OnsRuralUrbanInd11EnumType,
+    IndCQC.current_lsoa21: CatColType.OnsLsoa21CatType,
+    IndCQC.current_msoa21: CatColType.OnsMsoa21CatType,
+    IndCQC.estimate_filled_posts_source: CatColType.EstimatesFilledPostSourceEnumType,
+    IndCQC.ascwds_filled_posts_source: CatColType.AscwdsFilledPostsSourceEnumType,
     IndCQC.care_home_model: pl.Float32,
     IndCQC.imputed_posts_care_home_model: pl.Float32,
     IndCQC.imputed_posts_non_res_combined_model: pl.Float32,
@@ -87,13 +47,23 @@ estimates_dtypes = {
     IndCQC.ct_care_home_total_employed_imputed: pl.Float32,
     IndCQC.ct_non_res_care_workers_employed_imputed: pl.Float32,
     IndCQC.care_home_status_count: pl.Int16,
-    IndCQC.cqc_location_import_date: pl.Date,
-    IndCQC.estimate_filled_posts: pl.Float32,
-    IndCQC.registered_manager_names: pl.List(pl.String),
 }
-ascwds_dtypes = {
+ascwds_columns_to_import = {
     IndCQC.ascwds_worker_import_date: pl.Date,
+    IndCQC.establishment_id: CatColType.EstablishmentCatType,
+    IndCQC.main_job_role_clean_labelled: CatColType.JobRoleCatType,
     IndCQC.ascwds_job_role_counts: pl.Int16,
+}
+transformation_columns = {
+    IndCQC.location_id: CatColType.LocationCatType,
+    IndCQC.cqc_location_import_date: pl.Date,
+    IndCQC.establishment_id: CatColType.EstablishmentCatType,
+    IndCQC.ascwds_workplace_import_date: pl.Date,
+    IndCQC.estimate_filled_posts: pl.Float32,
+    IndCQC.estimate_filled_posts_source: CatColType.EstimatesFilledPostSourceEnumType,
+    IndCQC.primary_service_type: CatColType.PrimaryServiceEnumType,
+    IndCQC.registered_manager_names: pl.List(pl.String),
+    IndCQC.ascwds_filled_posts_dedup_clean: pl.Float32,
 }
 
 
@@ -112,20 +82,20 @@ def main(
         merged_data_destination (str): destination for merged output
         metadata_destination (str): destination for metadata
     """
-    estimates_columns = list(dict.fromkeys(transformation_columns + metadata_columns))
+    combined_schema = transformation_columns | metadata_columns
     full_estimates_lf = (
         utils.scan_parquet(estimates_source)
         .filter(lookback_cap_filter_expr())
-        .select(estimates_columns)
+        .select(list(combined_schema))
         .with_row_index(name=IndCQC.id_per_locationid_import_date)
-        .with_columns(utils.cast_to_schema(estimates_dtypes))
+        .with_columns(utils.cast_to_schema(combined_schema))
     )
     estimated_posts_base_lf = full_estimates_lf.select(
-        IndCQC.id_per_locationid_import_date, *transformation_columns
+        IndCQC.id_per_locationid_import_date, *list(transformation_columns)
     )
     # This will be joined on at the end.
     metadata_lf = full_estimates_lf.select(
-        IndCQC.id_per_locationid_import_date, *metadata_columns
+        IndCQC.id_per_locationid_import_date, *list(metadata_columns)
     )
 
     col_name_map = {
@@ -133,8 +103,8 @@ def main(
     }
     ascwds_job_role_counts_lf = (
         utils.scan_parquet(ascwds_job_role_counts_source)
-        .select(ascwds_columns_to_import)
-        .with_columns(utils.cast_to_schema(ascwds_dtypes))
+        .select(list(ascwds_columns_to_import))
+        .with_columns(utils.cast_to_schema(ascwds_columns_to_import))
         .rename(col_name_map)
     )
 
