@@ -94,6 +94,10 @@ def main(
     ratings_lf = rUtils.remove_blank_and_duplicate_rows(ratings_lf)
     ratings_lf = rUtils.add_latest_rating_flag_column(ratings_lf)
     ratings_lf = rUtils.add_numerical_ratings(ratings_lf)
+    # Collected once so the check and both sinks don't each rerun the plan. Only
+    # the flattened ratings (~100k rows) are held, not the wide source data.
+    ratings_lf = ratings_lf.collect().lazy()
+    rUtils.raise_on_unknown_ratings(ratings_lf)
 
     standard_ratings_lf = rUtils.create_standard_ratings_dataset(ratings_lf)
     standard_ratings_lf = rUtils.add_location_id_hash(standard_ratings_lf)

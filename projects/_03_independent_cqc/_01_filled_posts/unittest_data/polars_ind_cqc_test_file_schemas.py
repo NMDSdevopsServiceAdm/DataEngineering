@@ -961,19 +961,11 @@ class WinsorizeCareHomeFilledPostsPerBedRatioOutliersSchema:
         ]
     )
 
-    filter_df_to_care_homes_with_known_beds_and_filled_posts_schema = pl.Schema(
+    is_eligible_schema = pl.Schema(
         [
-            (IndCQC.location_id, pl.String()),
             (IndCQC.care_home, pl.String()),
             (IndCQC.number_of_beds, pl.Int64()),
             (IndCQC.ascwds_filled_posts_dedup_clean, pl.Float64()),
-        ]
-    )
-
-    select_data_not_in_subset_schema = pl.Schema(
-        [
-            (IndCQC.location_id, pl.String()),
-            ("other_col", pl.String()),
         ]
     )
 

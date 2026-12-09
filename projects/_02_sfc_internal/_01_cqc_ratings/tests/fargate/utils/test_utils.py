@@ -301,6 +301,16 @@ recode_unknown_codes_to_null_cases = [
         expected_rows=Data.expected_recode_unknown_codes_unknown_label_rows,
     ),
     RecodeUnknownCodesToNullCase(
+        id="standardises_known_ratings_ignoring_case_and_spaces",
+        rows=Data.recode_unknown_codes_variant_rows,
+        expected_rows=Data.expected_recode_unknown_codes_variant_rows,
+    ),
+    RecodeUnknownCodesToNullCase(
+        id="keeps_unexpected_labels",
+        rows=Data.recode_unknown_codes_unexpected_label_rows,
+        expected_rows=Data.recode_unknown_codes_unexpected_label_rows,
+    ),
+    RecodeUnknownCodesToNullCase(
         id="keeps_null_ratings_null",
         rows=Data.recode_unknown_codes_null_ratings_rows,
         expected_rows=Data.recode_unknown_codes_null_ratings_rows,
@@ -333,6 +343,29 @@ class TestRecodeUnknownCodesToNull:
             orient="row",
         )
         pl_testing.assert_frame_equal(expected_lf, returned_lf)
+
+
+class TestRaiseOnUnknownRatings:
+    @staticmethod
+    def _lf(rows):
+        return pl.LazyFrame(
+            rows,
+            schema=Schemas.flattened_ratings_with_current_or_historic_schema,
+            orient="row",
+        )
+
+    def test_does_not_raise_when_all_ratings_known_or_null(self):
+        lf = self._lf(Data.raise_on_unknown_ratings_known_rows)
+
+        job.raise_on_unknown_ratings(lf)
+
+    def test_raises_listing_distinct_unknown_labels_across_columns(self):
+        lf = self._lf(Data.raise_on_unknown_ratings_unknown_rows)
+
+        with pytest.raises(ValueError) as error:
+            job.raise_on_unknown_ratings(lf)
+
+        assert "['Excellent', 'Satisfactory']" in str(error.value)
 
 
 @dataclass
@@ -411,6 +444,11 @@ add_numerical_ratings_cases = [
         id="matches_rating_case_insensitively",
         rows=Data.add_numerical_ratings_mixed_case_rows,
         expected_rows=Data.expected_add_numerical_ratings_mixed_case_rows,
+    ),
+    AddNumericalRatingsCase(
+        id="matches_rating_ignoring_extra_spaces",
+        rows=Data.add_numerical_ratings_extra_spaces_rows,
+        expected_rows=Data.expected_add_numerical_ratings_extra_spaces_rows,
     ),
     AddNumericalRatingsCase(
         id="maps_null_to_zero",
@@ -513,6 +551,22 @@ class TestAddLatestRatingFlagColumn:
         )
         pl_testing.assert_frame_equal(expected_lf, returned_lf, check_row_order=False)
 
+    def test_flags_current_over_historic_when_both_dates_tie(self):
+        input_lf = pl.LazyFrame(
+            Data.add_latest_rating_flag_current_tie_rows,
+            schema=Schemas.add_latest_rating_flag_with_overall_rating_schema,
+            orient="row",
+        )
+
+        returned_lf = job.add_latest_rating_flag_column(input_lf)
+
+        expected_lf = pl.LazyFrame(
+            Data.expected_add_latest_rating_flag_current_tie_rows,
+            schema=Schemas.expected_add_latest_rating_flag_with_overall_rating_schema,
+            orient="row",
+        )
+        pl_testing.assert_frame_equal(expected_lf, returned_lf, check_row_order=False)
+
     def test_flags_exactly_one_row_when_both_dates_tie(self):
         input_lf = pl.LazyFrame(
             Data.add_latest_rating_flag_tied_rows,
@@ -564,15 +618,15 @@ add_good_and_outstanding_flag_column_cases = [
         expected_rows=Data.expected_add_good_and_outstanding_flag_two_locations_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="flags_zero_when_overall_rating_value_is_null",
-        expected_rows=Data.expected_add_good_and_outstanding_flag_null_rows,
+        id="flags_zero_when_all_rows_are_null_rated",
+        expected_rows=Data.expected_add_good_and_outstanding_flag_all_null_rated_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="ignores_null_when_other_rating_is_good",
+        id="flags_one_when_good_and_null_rated",
         expected_rows=Data.expected_add_good_and_outstanding_flag_null_and_good_rows,
     ),
     AddGoodAndOutstandingFlagColumnTestCase(
-        id="ignores_null_when_other_rating_is_below_good",
+        id="flags_zero_when_requires_improvement_and_null_rated",
         expected_rows=Data.expected_add_good_and_outstanding_flag_null_and_below_good_rows,
     ),
 ]
