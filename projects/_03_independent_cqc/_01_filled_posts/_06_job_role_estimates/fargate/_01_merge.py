@@ -39,7 +39,6 @@ metadata_columns = {
     IndCQC.estimate_filled_posts_source: CatColType.EstimatesFilledPostSourceEnumType,
     IndCQC.ascwds_filled_posts_source: CatColType.AscwdsFilledPostsSourceEnumType,
     IndCQC.care_home_model: pl.Float32,
-    IndCQC.imputed_pir_filled_posts_model: pl.Float32,
     IndCQC.imputed_posts_care_home_model: pl.Float32,
     IndCQC.imputed_posts_non_res_combined_model: pl.Float32,
     IndCQC.non_res_combined_model: pl.Float32,

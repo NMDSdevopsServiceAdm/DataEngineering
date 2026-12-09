@@ -629,7 +629,6 @@ class ColumnTypesData:
             actual=CatColType.EstimatesFilledPostSourceEnumType,
             expected=pl.Enum(
                 [
-                    EstimateFilledPostsSource.imputed_pir_filled_posts_model,
                     EstimateFilledPostsSource.ascwds_pir_merged,
                     EstimateFilledPostsSource.imputed_posts_care_home_model,
                     EstimateFilledPostsSource.care_home_model,
