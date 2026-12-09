@@ -46,7 +46,6 @@ JOB_ROLE_METADATA_ARCHIVE_COLUMNS = [
     IndCQC.estimate_filled_posts_source,
     IndCQC.ascwds_filled_posts_source,
     IndCQC.care_home_model,
-    IndCQC.imputed_pir_filled_posts_model,
     IndCQC.imputed_posts_care_home_model,
     IndCQC.imputed_posts_non_res_combined_model,
     IndCQC.non_res_combined_model,

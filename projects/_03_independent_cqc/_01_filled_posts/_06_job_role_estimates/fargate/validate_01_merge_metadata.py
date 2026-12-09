@@ -51,7 +51,6 @@ VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.worker_records_bounded,
     IndCqcColumns.ascwds_filled_posts_source,
     IndCqcColumns.care_home_model,
-    IndCqcColumns.imputed_pir_filled_posts_model,
     IndCqcColumns.imputed_posts_care_home_model,
     IndCqcColumns.imputed_posts_non_res_combined_model,
     IndCqcColumns.non_res_combined_model,
@@ -109,7 +108,6 @@ EXPECTED_SCHEMA = pb.Schema(
             CategoricalColumnTypes.AscwdsFilledPostsSourceEnumType
         ),
         IndCqcColumns.care_home_model: "Float32",
-        IndCqcColumns.imputed_pir_filled_posts_model: "Float32",
         IndCqcColumns.imputed_posts_care_home_model: "Float32",
         IndCqcColumns.imputed_posts_non_res_combined_model: "Float32",
         IndCqcColumns.non_res_combined_model: "Float32",
