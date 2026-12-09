@@ -582,9 +582,27 @@ class FlattenCQCRatings:
         ]
     )
 
+    add_latest_rating_flag_with_overall_rating_schema = pl.Schema(
+        [
+            (CQCL.location_id, pl.String),
+            (CQCRatingsColumns.date, pl.Date),
+            (CQCL.assessment_date, pl.String),
+            (CQCRatingsColumns.overall_rating, pl.String),
+            (CQCRatingsColumns.current_or_historic, pl.String),
+        ]
+    )
+
+    expected_add_latest_rating_flag_with_overall_rating_schema = pl.Schema(
+        [
+            *add_latest_rating_flag_with_overall_rating_schema.items(),
+            (CQCRatingsColumns.latest_rating_flag, pl.Int32),
+        ]
+    )
+
     add_good_and_outstanding_flag_schema = pl.Schema(
         [
             (CQCL.location_id, pl.String),
+            (CQCRatingsColumns.overall_rating, pl.String),
             (CQCRatingsColumns.overall_rating_value, pl.Int32),
         ]
     )
