@@ -67,7 +67,6 @@ METADATA_EXPECTED_SCHEMA = pb.Schema(
             CategoricalColumnTypes.AscwdsFilledPostsSourceEnumType
         ),
         IndCQC.care_home_model: "Float32",
-        IndCQC.imputed_pir_filled_posts_model: "Float32",
         IndCQC.imputed_posts_care_home_model: "Float32",
         IndCQC.imputed_posts_non_res_combined_model: "Float32",
         IndCQC.non_res_combined_model: "Float32",
