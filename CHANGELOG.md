@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added latitude and longitude to the merged and monthly coverage datasets, with validation checks.
 - Added `provider_id`, `current_region`, `current_cssr` and `primary_service_type` to the SLV estimates dataset, with validation checks.
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
 - Added validation of the Flatten CQC Ratings data requests and benchmarks outputs to the SfC-Internal step function.
@@ -41,6 +42,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
+- Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.
 - Standardised CQC rating labels in Flatten CQC Ratings, nulled "Regulations met" and "Not all regulations met", and raised an error before writing if any rating is unknown.
 - Removed PySpark references from documentation, Claude skills, the PR template (removing the two old templates) and the `.show()` pre-commit message.
 - Removed PySpark references from documentation, Claude skills, the PR template and the `.show()` pre-commit message.

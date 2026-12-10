@@ -181,6 +181,8 @@ def add_coverage_column_checks(validation: pb.Validate) -> pb.Validate:
                 IndCqcColumns.current_cssr,
                 IndCqcColumns.current_region,
                 IndCqcColumns.current_rural_urban_indicator_2011,
+                IndCqcColumns.current_latitude,
+                IndCqcColumns.current_longitude,
                 CoverageColumns.in_ascwds,
                 CoverageColumns.la_monthly_coverage,
                 CoverageColumns.locations_monthly_change,

@@ -42,6 +42,8 @@ CLEANED_CQC_LOCATIONS_COLUMNS_TO_IMPORT = [
     CQCLClean.current_icb,
     CQCLClean.current_region,
     CQCLClean.current_rural_urban_ind_11,
+    CQCLClean.current_latitude,
+    CQCLClean.current_longitude,
 ]
 
 CLEANED_ASCWDS_WORKPLACE_COLUMNS_TO_IMPORT = [
