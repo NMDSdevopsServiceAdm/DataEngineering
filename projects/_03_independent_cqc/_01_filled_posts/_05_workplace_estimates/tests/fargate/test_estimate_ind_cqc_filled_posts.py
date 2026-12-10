@@ -46,7 +46,7 @@ class EstimateIndCQCFilledPostsTests(unittest.TestCase):
         )
         self.assertEqual(enrich_with_model_predictions_mock.call_count, 3)
         combine_non_res_with_and_without_dormancy_models_mcok.assert_called_once()
-        self.assertEqual(model_imputation.call_count, 3)
+        self.assertEqual(model_imputation.call_count, 2)
         coalesce_with_source_labels_mock.assert_called_once()
         set_min_value_mock.assert_called_once_with(
             ANY, job.IndCQC.estimate_filled_posts, 1.0

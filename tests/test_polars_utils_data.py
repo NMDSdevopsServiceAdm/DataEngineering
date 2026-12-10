@@ -629,7 +629,6 @@ class ColumnTypesData:
             actual=CatColType.EstimatesFilledPostSourceEnumType,
             expected=pl.Enum(
                 [
-                    EstimateFilledPostsSource.imputed_pir_filled_posts_model,
                     EstimateFilledPostsSource.ascwds_pir_merged,
                     EstimateFilledPostsSource.imputed_posts_care_home_model,
                     EstimateFilledPostsSource.care_home_model,
@@ -725,6 +724,20 @@ class ColumnTypesData:
             actual=CatColType.OnsIcbRegionCatType,
             expected=pl.Categorical(
                 pl.Categories("ons_icb_region", namespace="filled_posts")
+            ),
+        ),
+        CategoricalColumnTypeCase(
+            id="ons_lsoa21_cat_type",
+            actual=CatColType.OnsLsoa21CatType,
+            expected=pl.Categorical(
+                pl.Categories("ons_lsoa21", namespace="filled_posts")
+            ),
+        ),
+        CategoricalColumnTypeCase(
+            id="ons_msoa21_cat_type",
+            actual=CatColType.OnsMsoa21CatType,
+            expected=pl.Categorical(
+                pl.Categories("ons_msoa21", namespace="filled_posts")
             ),
         ),
     ]

@@ -35,7 +35,6 @@ MONTHLY_ARCHIVE_COLUMNS = [
     IndCQC.establishment_id,
     IndCQC.estimate_filled_posts,
     IndCQC.estimate_filled_posts_source,
-    IndCQC.imputed_pir_filled_posts_model,
     IndCQC.imputed_posts_care_home_model,
     IndCQC.imputed_posts_non_res_combined_model,
     IndCQC.imputed_filled_post_model,

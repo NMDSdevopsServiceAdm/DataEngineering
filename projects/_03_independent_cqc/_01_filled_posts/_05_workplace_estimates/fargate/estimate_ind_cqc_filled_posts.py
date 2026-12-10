@@ -122,22 +122,12 @@ def main(
         extrapolation_method="nominal",
     )
 
-    lf = model_imputation(
-        lf,
-        IndCQC.pir_filled_posts_model,
-        IndCQC.non_res_combined_model,
-        IndCQC.imputed_pir_filled_posts_model,
-        care_home=False,
-        extrapolation_method="nominal",
-    )
-
     value_expr, source_expr = utils.coalesce_with_source_labels(
         cols=[
             IndCQC.ascwds_pir_merged,
             IndCQC.imputed_posts_care_home_model,
             IndCQC.care_home_model,
             IndCQC.imputed_posts_non_res_combined_model,
-            IndCQC.imputed_pir_filled_posts_model,
             IndCQC.non_res_combined_model,
             IndCQC.posts_rolling_average_model,
         ],

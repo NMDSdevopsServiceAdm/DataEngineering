@@ -36,6 +36,7 @@ VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.number_of_beds,
     IndCqcColumns.imputed_registration_date,
     IndCqcColumns.ascwds_workplace_import_date,
+    IndCqcColumns.establishment_id,
     IndCqcColumns.ascwds_filled_posts_dedup_clean,
     IndCqcColumns.ascwds_pir_merged,
     IndCqcColumns.ascwds_filtering_rule,
@@ -50,7 +51,6 @@ VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.worker_records_bounded,
     IndCqcColumns.ascwds_filled_posts_source,
     IndCqcColumns.care_home_model,
-    IndCqcColumns.imputed_pir_filled_posts_model,
     IndCqcColumns.imputed_posts_care_home_model,
     IndCqcColumns.imputed_posts_non_res_combined_model,
     IndCqcColumns.non_res_combined_model,
@@ -75,22 +75,31 @@ EXPECTED_SCHEMA = pb.Schema(
         IndCqcColumns.name: "String",
         IndCqcColumns.provider_id: str(CategoricalColumnTypes.ProviderCatType),
         IndCqcColumns.brand_id: str(CategoricalColumnTypes.BrandCatType),
-        IndCqcColumns.primary_service_type_second_level: "Categorical",
+        IndCqcColumns.primary_service_type_second_level: str(
+            CategoricalColumnTypes.PrimaryServiceTypeSecondLevelCatType
+        ),
         IndCqcColumns.care_home: str(CategoricalColumnTypes.CareHomeEnumType),
-        IndCqcColumns.dormancy: "Categorical",
+        IndCqcColumns.dormancy: str(CategoricalColumnTypes.DormancyEnumType),
         IndCqcColumns.number_of_beds: "Int16",
         IndCqcColumns.imputed_registration_date: "Date",
         IndCqcColumns.ascwds_workplace_import_date: "Date",
+        IndCqcColumns.establishment_id: str(
+            CategoricalColumnTypes.EstablishmentCatType
+        ),
         IndCqcColumns.ascwds_filled_posts_dedup_clean: "Float32",
         IndCqcColumns.ascwds_pir_merged: "Float32",
-        IndCqcColumns.ascwds_filtering_rule: "Categorical",
+        IndCqcColumns.ascwds_filtering_rule: str(
+            CategoricalColumnTypes.AscwdsFilteringRuleEnumType
+        ),
         IndCqcColumns.current_ons_import_date: "Date",
-        IndCqcColumns.current_cssr: "Categorical",
-        IndCqcColumns.current_region: "Categorical",
-        IndCqcColumns.current_icb: "Categorical",
-        IndCqcColumns.current_rural_urban_indicator_2011: "Categorical",
-        IndCqcColumns.current_lsoa21: "Categorical",
-        IndCqcColumns.current_msoa21: "Categorical",
+        IndCqcColumns.current_cssr: str(CategoricalColumnTypes.OnsCssrCatType),
+        IndCqcColumns.current_region: str(CategoricalColumnTypes.OnsRegionCatType),
+        IndCqcColumns.current_icb: str(CategoricalColumnTypes.OnsIcbCatType),
+        IndCqcColumns.current_rural_urban_indicator_2011: str(
+            CategoricalColumnTypes.OnsRuralUrbanInd11EnumType
+        ),
+        IndCqcColumns.current_lsoa21: str(CategoricalColumnTypes.OnsLsoa21CatType),
+        IndCqcColumns.current_msoa21: str(CategoricalColumnTypes.OnsMsoa21CatType),
         IndCqcColumns.estimate_filled_posts_source: str(
             CategoricalColumnTypes.EstimatesFilledPostSourceEnumType
         ),
@@ -99,7 +108,6 @@ EXPECTED_SCHEMA = pb.Schema(
             CategoricalColumnTypes.AscwdsFilledPostsSourceEnumType
         ),
         IndCqcColumns.care_home_model: "Float32",
-        IndCqcColumns.imputed_pir_filled_posts_model: "Float32",
         IndCqcColumns.imputed_posts_care_home_model: "Float32",
         IndCqcColumns.imputed_posts_non_res_combined_model: "Float32",
         IndCqcColumns.non_res_combined_model: "Float32",

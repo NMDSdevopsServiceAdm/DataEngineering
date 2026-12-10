@@ -93,9 +93,10 @@ def main(
         grouped_providers_lf = pl.LazyFrame(schema=GROUPED_PROVIDER_SCHEMA)
         print("No existing grouped providers found, starting fresh")
 
-    # The history is stored with a String location ID, so it stays readable across versions.
+    # The history is stored with String IDs, so it stays readable across versions.
     grouped_providers_lf = grouped_providers_lf.with_columns(
-        pl.col(IndCQC.location_id).cast(CategoricalColumnTypes.LocationCatType)
+        pl.col(IndCQC.location_id).cast(CategoricalColumnTypes.LocationCatType),
+        pl.col(IndCQC.provider_id).cast(CategoricalColumnTypes.ProviderCatType),
     )
 
     locations_lf, grouped_providers_lf = clean_ascwds_filled_post_outliers(
@@ -127,7 +128,9 @@ def main(
     )
 
     utils.sink_to_parquet(
-        grouped_providers_lf.with_columns(pl.col(IndCQC.location_id).cast(pl.String)),
+        grouped_providers_lf.with_columns(
+            pl.col(IndCQC.location_id, IndCQC.provider_id).cast(pl.String)
+        ),
         grouped_providers_destination,
     )
 
