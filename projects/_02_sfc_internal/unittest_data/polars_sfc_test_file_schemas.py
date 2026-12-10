@@ -63,8 +63,6 @@ class ValidateMergeCoverageSchemas:
             (IndCqcColumns.current_rural_urban_indicator_2011, pl.String),
             (IndCqcColumns.current_latitude, pl.String),
             (IndCqcColumns.current_longitude, pl.String),
-            (IndCqcColumns.contemporary_latitude, pl.String),
-            (IndCqcColumns.contemporary_longitude, pl.String),
             (CoverageColumns.in_ascwds, pl.Int32),
             (CoverageColumns.la_monthly_coverage, pl.Float64),
             (CoverageColumns.locations_monthly_change, pl.Float64),

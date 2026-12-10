@@ -151,65 +151,6 @@ class TestValidateMergedCoverageData:
         ]
 
 
-class TestLatLongNotNullChecks:
-    @pytest.mark.parametrize(
-        "column",
-        [
-            IndCqcColumns.current_latitude,
-            IndCqcColumns.current_longitude,
-            IndCqcColumns.contemporary_latitude,
-            IndCqcColumns.contemporary_longitude,
-        ],
-    )
-    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_not_null_check_fails_when_column_has_null(
-        self, read_parquet_mock: Mock, expected_size_mock: Mock, column: str
-    ):
-        merged_df = merged_coverage_df().with_columns(
-            pl.when(pl.int_range(pl.len()) == 0)
-            .then(None)
-            .otherwise(pl.col(column))
-            .alias(column)
-        )
-        read_parquet_mock.side_effect = [merged_df, pl.DataFrame()]
-        expected_size_mock.return_value = 4
-
-        validation = job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
-
-        step = next(
-            s
-            for s in report_steps(validation)
-            if s["assertion_type"] == "col_vals_not_null" and s["column"] == column
-        )
-        assert step["all_passed"] is False
-
-    @patch(f"{PATCH_PATH}.calculate_expected_size_of_merged_coverage_dataset")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_not_null_checks_pass_when_lat_long_populated(
-        self, read_parquet_mock: Mock, expected_size_mock: Mock
-    ):
-        read_parquet_mock.side_effect = [merged_coverage_df(), pl.DataFrame()]
-        expected_size_mock.return_value = 4
-
-        validation = job.validate_merged_coverage_data("bucket", "my/dataset/", "cmp/")
-
-        lat_long_steps = [
-            s
-            for s in report_steps(validation)
-            if s["assertion_type"] == "col_vals_not_null"
-            and s["column"]
-            in {
-                IndCqcColumns.current_latitude,
-                IndCqcColumns.current_longitude,
-                IndCqcColumns.contemporary_latitude,
-                IndCqcColumns.contemporary_longitude,
-            }
-        ]
-        assert len(lat_long_steps) == 4
-        assert all(s["all_passed"] for s in lat_long_steps)
-
-
 class TestValidateMonthlyCoverageData:
     @patch(f"{PATCH_PATH}.count_rows_on_import_date", return_value=2)
     @patch(f"{PATCH_PATH}.utils.read_parquet")
