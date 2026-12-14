@@ -12,6 +12,7 @@ EXPECTED_TEMPLATES = [
     "compare_outputs",
     "compare_before_after_filter",
     "interpolation_durations",
+    "leavers_rate_imputation",
     "sagemaker_setup",
 ]
 TEMPLATE_CASES = [
@@ -149,3 +150,10 @@ class TestSkillMd:
         listed = set(TEMPLATE_LINK.findall(SKILL_MD.read_text(encoding="utf-8")))
 
         assert listed == template_files
+
+    def test_leavers_rate_imputation_in_expected_templates(self):
+        name = "leavers_rate_imputation"
+        listed = set(TEMPLATE_LINK.findall(SKILL_MD.read_text(encoding="utf-8")))
+
+        assert name in EXPECTED_TEMPLATES
+        assert name in listed
