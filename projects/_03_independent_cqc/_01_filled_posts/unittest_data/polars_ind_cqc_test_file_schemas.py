@@ -659,7 +659,7 @@ class CleanIndCQCSchema:
     expected_calculate_care_home_status_count_schema = pl.Schema(
         [
             *calculate_care_home_status_count_schema.items(),
-            (IndCQC.care_home_status_count, pl.UInt32()),
+            (IndCQC.care_home_status_count, pl.Int16()),
         ]
     )
 

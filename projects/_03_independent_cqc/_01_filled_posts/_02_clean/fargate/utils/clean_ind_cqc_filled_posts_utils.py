@@ -282,6 +282,7 @@ def calculate_care_home_status_count(lf: pl.LazyFrame) -> pl.LazyFrame:
         .unique()
         .len()
         .over(IndCQC.location_id)
+        .cast(pl.Int16)
         .alias(IndCQC.care_home_status_count)
     )
 

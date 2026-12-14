@@ -28,7 +28,7 @@ GROUPED_PROVIDER_SCHEMA = pl.Schema(
         (IndCQC.name, pl.String()),
         (IndCQC.care_home, CatColType.CareHomeEnumType),
         (IndCQC.ascwds_filled_posts_dedup, pl.Float64()),
-        (IndCQC.number_of_beds, pl.Int64()),
+        (IndCQC.number_of_beds, pl.Int16()),
         (IndCQC.number_of_beds_at_provider, pl.Int64()),
         (NGPcol.location_pir_average, pl.Float64()),
         (NGPcol.grouped_provider_status, pl.String()),

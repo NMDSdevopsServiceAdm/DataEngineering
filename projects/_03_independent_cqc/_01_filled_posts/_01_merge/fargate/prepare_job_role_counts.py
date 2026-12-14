@@ -47,7 +47,8 @@ def main(
     ).with_columns(
         pl.col(IndCQC.main_job_role_clean_labelled).cast(
             CategoricalColumnTypes.JobRoleCatType
-        )
+        ),
+        pl.col(IndCQC.ascwds_job_role_counts).cast(pl.Int16),
     )
 
     utils.sink_to_parquet(
