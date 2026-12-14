@@ -41,8 +41,8 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
-- Upgraded Python from 3.11 to 3.14 across the project, Docker images and CI, with dependency versions bumped to those supporting 3.14.
-- Added the datasets the SfC-Internal step function reads (latest CQC locations snapshot, CQC locations delta API, cleaned CQC providers and ASC-WDS for SfC-Internal) to the datasets copied from main to branch environments.
+- Upgraded Python from 3.11 to 3.14 in the project, Docker images and CI, with dependencies bumped to match.
+- Copied the datasets read by the SfC-Internal step function from main to branch environments.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
 - Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.
 - Standardised CQC rating labels in Flatten CQC Ratings, nulled "Regulations met" and "Not all regulations met", and raised an error before writing if any rating is unknown.
