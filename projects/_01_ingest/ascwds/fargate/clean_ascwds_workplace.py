@@ -239,6 +239,8 @@ def main(
         expr.is_slv_job_role_column().cast(pl.Int32, strict=False),
     )
 
+    workplace_lf = wUtils.recode_slv_job_roles_to_zero(workplace_lf)
+
     workplace_lf = wUtils.null_duplicate_establishment_numeric_data(
         workplace_lf, still_matching_duplicates_lf
     )
