@@ -122,9 +122,8 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     permanent+temporary is 5% or less of it, and updates
     ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    The total and ratio use raw counts, not _clean: dedup nulls every row of a
-    workplace whose counts are unchanged, so a small stable location would drop
-    out of the org total. (location_id, published_job_role_label,
+    Uses raw counts, not _clean: dedup nulls unchanged workplaces, which would
+    drop them from the org total. (location_id, published_job_role_label,
     ascwds_workplace_import_date) is a unique key, so raw counts can't
     double-count.
 

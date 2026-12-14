@@ -61,7 +61,7 @@ All notable changes to this project will be documented in this file.
 - The assessment workbook's "Comp prev publication" sheet shows percentage changes instead of filled post counts.
 - Replaced negative (not known/recorded) values in the Hackathon Worker Turnover job's raw worker columns with null.
 - Publication output rows list England, Eastern and East Midlands first, then the other regions alphabetically, with main services in their published order.
-- Removed the location-level low permanent and temporary ratio rule from the Employment Status clean job, and the organisation-level rule now only applies to organisations with 10 or more staff.
+- Removed the location-level permanent and temporary ratio rule from the Employment Status clean job; the organisation-level rule now needs 10 or more staff.
 
 ### Improved
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
