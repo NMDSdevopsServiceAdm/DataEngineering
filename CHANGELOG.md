@@ -67,7 +67,7 @@ All notable changes to this project will be documented in this file.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
 - Removed the pyspark and pydeequ dependencies, Spark CircleCI steps, Spark test fixture and unused Glue job infrastructure.
-- Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates clean jobs, and moved the provider, brand, LSOA and MSOA casts into the CQC locations and providers clean jobs.
+- Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates clean jobs, and moved the provider, brand, LSOA and MSOA casts into the CQC locations and providers clean jobs, and stored the grouped providers location and provider IDs as Categorical.
 - Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed

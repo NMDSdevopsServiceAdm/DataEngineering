@@ -24,6 +24,7 @@ They live in `notebooks/sagemaker/` — outside `.claude/`, which JupyterLab hid
 - `notebooks/sagemaker/compare_outputs.ipynb` — diff a source dataset against a compare dataset (e.g. the same output before and after a code change): schema, row counts, row-level and per-column differences on key columns, written to CSV.
 - `notebooks/sagemaker/compare_before_after_filter.ipynb` — compare a dataset before and after a filter (matched on keys), split by whether each row is in the filtered values: rows nulled, trendline over time, value distribution (summary stats + histogram), effect on the final estimates column.
 - `notebooks/sagemaker/interpolation_durations.ipynb` — score a rolling-average duration on imputed data: jumpiness and accuracy against known values per split and status.
+- `notebooks/sagemaker/migrate_grouped_providers.ipynb` — one-off: cast the saved grouped providers IDs from String to Categorical and write a copy (delete once the migration is done).
 
 Users open a template from `~/SageMaker/templates/`, **Save As** into their own folder and edit only the parameters cell. Never edit a committed template for a one-off run. First-time setup and instance launch are in `NOTEBOOKS.md`.
 
