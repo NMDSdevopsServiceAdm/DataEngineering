@@ -12,7 +12,6 @@ EXPECTED_TEMPLATES = [
     "compare_outputs",
     "compare_before_after_filter",
     "interpolation_durations",
-    "migrate_grouped_providers",
     "sagemaker_setup",
 ]
 TEMPLATE_CASES = [
