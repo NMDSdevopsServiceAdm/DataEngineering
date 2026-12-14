@@ -202,27 +202,24 @@ def null_counts_for_low_location_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
 
 def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Adds each workplace's monthly employees share, reported-month count, median
-    share and the gap between the two.
+    Adds each workplace-month's employees share, and its workplace's
+    reported-month count, median share and the share minus that median.
 
-    Employees share is (permanent + temporary) / all five _clean counts, summed
-    across job roles per workplace-month, so the median takes one value per
-    month however many roles it has. Months with null _clean counts aren't
-    reported: they're left out of the count and median and get null in all four
-    new columns. Nothing is nulled and the filtering rule is unchanged.
+    Share is (permanent + temporary) / all five _clean counts, summed across
+    job roles, so the median takes one value per month. Months with null _clean
+    counts aren't reported and get null in all four new columns.
 
-    The shares are built on a small frame with one row per reported
-    workplace-month and left-joined back, rather than windowed over the wide
-    role-level frame.
+    Shares are built on a one-row-per-workplace-month frame and joined back,
+    which peaked lower on memory than `.over()` on the wide frame.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts, one row per
             workplace-month and job role.
 
     Returns:
-        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct (Float32),
-            _reported_months (UInt32), _median (Float32) and _minus_median
-            (Float32, negative below the median) added.
+        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
+            _reported_months, _median and _minus_median (negative below the
+            median) added.
     """
     workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
     permanent_and_temporary = pl.col(EmpStatus.permanent_count_clean) + pl.col(
