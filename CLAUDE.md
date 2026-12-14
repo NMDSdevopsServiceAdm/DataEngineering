@@ -8,7 +8,7 @@ Keep responses concise — context is good, extra words are not. Default to shor
 
 ## Stack
 
-- Python 3.11.
+- Python 3.14.
 - Polars only (`fargate/` folders). There is no PySpark in this repo; don't introduce any.
 - Tests are mid-migration from `unittest` to `pytest`. Write new tests in pytest style (see Testing below). See "Migration & opportunistic upgrade scope" below for how far an upgrade should extend when you're already touching old-format code.
 

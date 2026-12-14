@@ -42,7 +42,7 @@ target "gamma" {
 
 # Copies a whole directory, a non-recursive glob, and a shared requirements file.
 ALPHA_DOCKERFILE_CONTENTS = """
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 # Dependencies
 COPY shared_utils shared_utils
@@ -56,7 +56,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copies one named file rather than a glob, so a sibling file must not trigger it.
 BETA_DOCKERFILE_CONTENTS = """
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 COPY shared_utils shared_utils
 COPY projects/beta/src/job.py /app/job.py
@@ -66,7 +66,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 """
 
 GAMMA_DOCKERFILE_CONTENTS = """
-FROM python:3.11-slim
+FROM python:3.14-slim
 
 COPY projects/gamma/src/job.py /app/job.py
 """

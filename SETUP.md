@@ -3,7 +3,7 @@
 ## Prerequisites
 | Tool | Windows | Mac/Linux |
 |------|---------|-----------|
-| Python 3.11.9 | https://www.python.org/downloads/ | https://www.python.org/downloads/ |
+| Python 3.14.10 | https://www.python.org/downloads/ | https://www.python.org/downloads/ |
 | Git | https://github.com/git-guides/install-git | https://github.com/git-guides/install-git |
 | uv | https://docs.astral.sh/uv/getting-started/installation/ | https://docs.astral.sh/uv/getting-started/installation/ |
 

@@ -119,7 +119,7 @@ Python
 
 4. Point the python extension to the virtual environment by typing `Ctrl+Shift+P` to open the Command Palette
 
-5. Search for `Python: Select Interpreter` and select: `dataengineering (3.11.12) .\venv\Scripts\python.exe`
+5. Search for `Python: Select Interpreter` and select: `dataengineering (3.14.10) .\venv\Scripts\python.exe`
 
 6. You should now be able to see the Data Engineering project in VS code.
 

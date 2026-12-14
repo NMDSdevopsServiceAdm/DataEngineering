@@ -75,7 +75,7 @@ jobs:
     docker:
       # cimg over the lint jobs' uv image: this job needs git, which that
       # image lacks, and only needs boto3 so the fuller env buys nothing.
-      - image: cimg/python:3.11.12
+      - image: cimg/python:3.14
     resource_class: small
     environment:
       AWS_REGION: eu-west-2
@@ -217,7 +217,7 @@ jobs:
 
   test:
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+      - image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
     resource_class: large
     steps:
       - checkout
@@ -273,7 +273,7 @@ jobs:
           nothing CQC-ingestion-related changed. Main always runs it, because a
           merge-base diff against main is empty by definition there.
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+      - image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
     resource_class: small
     steps:
       - checkout
@@ -306,7 +306,7 @@ jobs:
 
   lint-python:
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+      - image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
     resource_class: small
     steps:
       - checkout
@@ -319,7 +319,7 @@ jobs:
 
   lint-docstrings:
     docker:
-      - image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
+      - image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
     resource_class: small
     steps:
       - checkout
