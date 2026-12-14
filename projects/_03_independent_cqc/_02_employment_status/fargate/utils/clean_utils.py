@@ -206,8 +206,8 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     reported-month count, median share and the share minus that median.
 
     Share is (permanent + temporary) / all five _clean counts, summed across
-    job roles, so the median takes one value per month. Months with null _clean
-    counts aren't reported and get null in all four new columns.
+    job roles, so the median takes one value per month. Months with null or all-zero
+    _clean counts aren't reported and get null in all four new columns.
 
     Shares are built on a one-row-per-workplace-month frame and joined back,
     which peaked lower on memory than `.over()` on the wide frame.
@@ -233,6 +233,7 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
             permanent_and_temporary.sum().alias("employees"),
             pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias("total"),
         )
+        .filter(pl.col("total") > 0)
         .select(
             *workplace_month_keys,
             (

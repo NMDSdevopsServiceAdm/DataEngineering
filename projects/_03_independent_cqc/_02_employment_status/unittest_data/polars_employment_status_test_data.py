@@ -1970,4 +1970,15 @@ class TestCleanUtilsData:
                 ]
             ),
         ),
+        CleanUtilsTestCase(
+            id="all_zero_counts_month_is_ignored_and_left_null",
+            input_data={},
+            expected_data=_employee_share_expected(
+                [
+                    ("loc6", "A", date(2024, 1, 1), 1, 0, 0, 0, 1, 0.5, 2, 0.375, 0.125),
+                    ("loc6", "A", date(2024, 2, 1), 0, 0, 0, 0, 0, None, None, None, None),
+                    ("loc6", "A", date(2024, 3, 1), 1, 0, 0, 0, 3, 0.25, 2, 0.375, -0.125),
+                ]
+            ),
+        ),
     ]  # fmt: skip
