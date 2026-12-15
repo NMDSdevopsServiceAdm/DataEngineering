@@ -70,7 +70,7 @@ def main(
         merged_metadata_lf,
         on=IndCQC.id_per_locationid_import_date,
         how="left",
-        maintain_order="left",  # row index below is derived from row order
+        maintain_order="left",  # keeps the row index below in input order
     )
 
     estimated_job_role_posts_lf = estimated_job_role_posts_lf.with_row_index(

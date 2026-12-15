@@ -41,7 +41,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
-- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0. Rounding now explicitly rounds halves away from zero, and tests no longer rely on join row order.
+- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, keeping rounding half away from zero and making tests independent of join row order.
 - Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
 - Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.
