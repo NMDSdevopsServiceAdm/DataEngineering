@@ -43,7 +43,7 @@ class PercentageShareHorizontalTestCase:
 
 
 @dataclass
-class NullColumnsWhereGroupShareTooLowTestCase:
+class NullColumnsByGroupShareTestCase:
     id: str
     input_data: dict[str, Any]
     expected_data: dict[str, Any]
@@ -775,8 +775,8 @@ class TestCleaningUtilsData:
     ]
 
     # Groups are keyed on "grp"; totals are a + b + c, share is a + b.
-    null_columns_where_group_share_too_low_test_cases = [
-        NullColumnsWhereGroupShareTooLowTestCase(
+    null_columns_by_group_share_test_cases = [
+        NullColumnsByGroupShareTestCase(
             id="nulls_group_at_boundary_share",
             input_data={"grp": ["g", "g"], "a": [1, 0], "b": [0, 0], "c": [9, 10]},
             expected_data={
@@ -786,17 +786,17 @@ class TestCleaningUtilsData:
                 "c": [None, None],
             },
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="keeps_group_with_share_above_maximum",
             input_data={"grp": ["g"], "a": [1], "b": [1], "c": [8]},
             expected_data={"grp": ["g"], "a": [1], "b": [1], "c": [8]},
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="nulls_small_group_with_zero_share",
             input_data={"grp": ["g"], "a": [0], "b": [0], "c": [9]},
             expected_data={"grp": ["g"], "a": [None], "b": [None], "c": [None]},
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="sums_across_all_rows_in_the_group",
             input_data={"grp": ["g", "g"], "a": [1, 0], "b": [0, 0], "c": [4, 15]},
             expected_data={
@@ -806,7 +806,7 @@ class TestCleaningUtilsData:
                 "c": [None, None],
             },
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="only_nulls_the_flagged_group",
             input_data={"grp": ["low", "ok"], "a": [0, 5], "b": [0, 5], "c": [10, 0]},
             expected_data={
@@ -816,7 +816,7 @@ class TestCleaningUtilsData:
                 "c": [None, 0],
             },
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="groups_by_every_partition_column",
             partition_by_columns=["grp", "period"],
             input_data={
@@ -834,7 +834,7 @@ class TestCleaningUtilsData:
                 "c": [None, 5],
             },
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
             id="null_row_drops_out_of_group_total",
             input_data={
                 "grp": ["g", "g"],
@@ -849,7 +849,24 @@ class TestCleaningUtilsData:
                 "c": [0, None],
             },
         ),
-        NullColumnsWhereGroupShareTooLowTestCase(
+        NullColumnsByGroupShareTestCase(
+            id="partly_null_row_drops_out_of_group_total",
+            # The second row has a null in one total column, so it doesn't count
+            # as zero. If it did, the group share would be 20 / 30 and be kept.
+            input_data={
+                "grp": ["g", "g"],
+                "a": [0, None],
+                "b": [0, 20],
+                "c": [10, 0],
+            },
+            expected_data={
+                "grp": ["g", "g"],
+                "a": [None, None],
+                "b": [None, None],
+                "c": [None, None],
+            },
+        ),
+        NullColumnsByGroupShareTestCase(
             id="does_not_pool_null_partition_keys_into_one_group",
             input_data={"grp": [None, None], "a": [0, 0], "b": [0, 0], "c": [20, 20]},
             expected_data={

@@ -7,7 +7,10 @@ from utils.column_names.ind_cqc_pipeline_columns import (
     EmploymentStatusColumns as EmpStatus,
 )
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
-from utils.column_values.categorical_column_values import EmploymentStatusFilteringRule
+from utils.column_values.categorical_column_values import (
+    EmploymentStatusFilteringRule,
+    Services,
+)
 
 DEDUP_TO_CLEAN_COUNT_COLUMNS: dict[str, str] = {
     EmpStatus.permanent_count_dedup: EmpStatus.permanent_count_clean,
@@ -135,10 +138,10 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
             flagged orgs.
     """
-    maximum_org_ratio = 0.05
+    minimum_org_ratio = 0.05
     minimum_org_staff = 10
 
-    lf = cleaningUtils.null_columns_where_group_share_too_low(
+    lf = cleaningUtils.null_columns_by_group_share(
         lf,
         partition_by_columns=[
             IndCQC.organisation_id,
@@ -147,7 +150,7 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         total_columns=RAW_COUNT_COLUMNS,
         share_columns=[EmpStatus.permanent_count, EmpStatus.temporary_count],
         columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=maximum_org_ratio,
+        minimum_share=minimum_org_ratio,
         minimum_total=minimum_org_staff,
     )
     return filtering_utils.update_filtering_rule(
@@ -156,5 +159,57 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         EmpStatus.permanent_count_clean,
         EmploymentStatusFilteringRule.populated,
         EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
+        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
+    )
+
+
+def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Nulls the _clean counts of an org's non-Shared-Lives workplaces where "other"
+    is 50% or more of their staff and the org has 10 or more, and updates
+    ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    "Other" is often used for staff who should be recorded as permanent or
+    temporary (e.g. zero-hours workers), which makes the employee share far too
+    low. Shared Lives services legitimately use many self-employed workers
+    recorded as "other", so those workplaces are left out of the org total and
+    never nulled. An org made up only of Shared Lives is never flagged, and a
+    mixed org is judged on its other workplaces only. Workplaces with no
+    services_offered are not treated as Shared Lives.
+
+    Uses raw counts, not _clean: dedup nulls unchanged workplaces, which would
+    drop them from the org total.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the raw and _clean counts,
+            services_offered and ascwds_emp_stat_filtering_rule.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged orgs.
+    """
+    other_share_cutoff = 0.5
+    minimum_org_staff = 10
+    shared_lives = Services.shared_lives
+
+    lf = cleaningUtils.null_columns_by_group_share(
+        lf,
+        partition_by_columns=[
+            IndCQC.organisation_id,
+            IndCQC.ascwds_workplace_import_date,
+        ],
+        total_columns=RAW_COUNT_COLUMNS,
+        share_columns=[EmpStatus.other_count],
+        columns_to_null=CLEAN_COUNT_COLUMNS,
+        maximum_share=other_share_cutoff,
+        minimum_total=minimum_org_staff,
+        exclude_rows=pl.col(IndCQC.services_offered).list.contains(shared_lives),
+    )
+    return filtering_utils.update_filtering_rule(
+        lf,
+        EmpStatus.filtering_rule,
+        EmpStatus.permanent_count_clean,
+        EmploymentStatusFilteringRule.populated,
+        EmploymentStatusFilteringRule.org_level_high_other_share,
         categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
     )

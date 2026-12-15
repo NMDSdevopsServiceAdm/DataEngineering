@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added a rule to the Employment Status cleaning step that nulls the counts of an organisation's non-Shared-Lives workplaces where "other" is 50% or more of its staff (10 or more staff), recorded in `ascwds_emp_stat_filtering_rule`.
 - Added latitude and longitude to the merged and monthly coverage datasets, with validation checks.
 - Added `provider_id`, `current_region`, `current_cssr` and `primary_service_type` to the SLV estimates dataset, with validation checks.
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
