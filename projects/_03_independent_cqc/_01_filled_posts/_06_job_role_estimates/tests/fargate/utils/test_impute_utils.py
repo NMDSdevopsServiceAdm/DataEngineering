@@ -235,7 +235,11 @@ class TestCreateASCWDSJobRoleRollingRatio:
             input_lf, extrapolation_period="2y", interpolation_cap_period="5y"
         ).select(Schemas.create_ascwds_job_role_rolling_ratio_expected_schema.keys())
         pl_testing.assert_frame_equal(
-            returned_lf, expected_lf, check_column_order=False, rel_tol=0.0001
+            returned_lf,
+            expected_lf,
+            check_column_order=False,
+            check_row_order=False,
+            rel_tol=0.0001,
         )
 
 

@@ -11,7 +11,7 @@ from projects._03_independent_cqc._01_filled_posts.unittest_data.polars_ind_cqc_
     TestJoinEstimatesToAscwds as Schemas,
 )
 
-roles = ["role_a", "role_b"]
+roles = [("role_a",), ("role_b",)]
 
 
 @pytest.fixture(autouse=True)

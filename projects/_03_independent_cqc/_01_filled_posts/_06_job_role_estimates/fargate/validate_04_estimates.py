@@ -444,7 +444,9 @@ def difference_within_drift_tolerance_expr() -> pl.Expr:
         IndCqcColumns.difference_between_estimate_filled_posts_and_summed_job_roles
     )
 
-    return difference_col.is_null() | difference_col.round(2).is_between(0, 1)
+    return difference_col.is_null() | difference_col.round(
+        2, mode="half_away_from_zero"
+    ).is_between(0, 1)
 
 
 def ascwds_job_role_ratios_merged_matches_coalesce_source() -> pl.Expr:

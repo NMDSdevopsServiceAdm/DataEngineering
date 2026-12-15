@@ -102,4 +102,5 @@ class MainTests(unittest.TestCase):
             sink_to_parquet_mock.call_args.kwargs["lazy_df"],
             self.expected_estimated_job_role_posts_lf,
             check_column_order=False,
+            check_row_order=False,
         )

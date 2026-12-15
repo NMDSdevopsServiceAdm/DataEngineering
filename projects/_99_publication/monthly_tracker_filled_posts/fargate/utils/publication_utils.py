@@ -280,6 +280,9 @@ def _round_half_away_from_zero(value: pl.Expr, nearest: float) -> pl.Expr:
     ROUND()-ed reference, where a half-to-even value would silently land in
     the wrong band/decimal on a tie.
 
+    The scaled value is first rounded to 9 decimal places so float division
+    noise (e.g. 0.15 / 0.1 = 1.4999999999999998) can't turn a tie into a miss.
+
     Normalises an exact-zero result to positive zero: the away-from-zero
     arithmetic can otherwise produce -0.0 for a negative input that rounds
     to zero, which would display as a stray minus sign.
@@ -291,7 +294,7 @@ def _round_half_away_from_zero(value: pl.Expr, nearest: float) -> pl.Expr:
     Returns:
         pl.Expr: float expression rounded to the nearest multiple.
     """
-    scaled = value / nearest
+    scaled = (value / nearest).round(9, mode="half_away_from_zero")
     rounded = (scaled.abs() + 0.5).floor() * scaled.sign() * nearest
     return pl.when(rounded == 0).then(0.0).otherwise(rounded)
 
@@ -342,7 +345,9 @@ def round_percentage(column_name: str) -> pl.Expr:
         pl.Expr: float expression with the rounded percentage.
     """
     percentage = pl.col(column_name).cast(pl.Float64) * 100
-    return _round_half_away_from_zero(percentage, 0.1).round(1)
+    return _round_half_away_from_zero(percentage, 0.1).round(
+        1, mode="half_away_from_zero"
+    )
 
 
 def percentage_as_rounded_fraction(column_name: str) -> pl.Expr:
@@ -356,7 +361,7 @@ def percentage_as_rounded_fraction(column_name: str) -> pl.Expr:
     Returns:
         pl.Expr: the rounded fraction.
     """
-    return (round_percentage(column_name) / 100).round(3)
+    return (round_percentage(column_name) / 100).round(3, mode="half_away_from_zero")
 
 
 def round_to_whole_number(column_name: str) -> pl.Expr:
