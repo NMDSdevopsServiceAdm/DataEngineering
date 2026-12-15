@@ -5,9 +5,11 @@ memory checkpoint and flushed print between steps, so an OOM kill shows which
 step was running.
 """
 
+import copy
 import gc
 import sys
 
+import pointblank as pb
 import validate_04_estimates as v
 
 from polars_utils import utils
@@ -20,7 +22,7 @@ def main(
     diagnostics = RunDiagnostics(
         "validate_04_estimates_prototype",
         bucket_name,
-        sample_interval_seconds=2,
+        sample_interval_seconds=0.5,
     ).start()
     print(
         f"Run diagnostics: s3://{diagnostics.bucket}/{diagnostics.prefix}", flush=True
@@ -48,6 +50,22 @@ def main(
         gc.collect()
 
         diagnostics.checkpoint("before_other_validation")
+        original_interrogate = pb.Validate.interrogate
+
+        def interrogate_each_step(self, *args, **kwargs):
+            for number, step in enumerate(list(self.validation_info), start=1):
+                single_step = copy.copy(self)
+                single_step.validation_info = [copy.copy(step)]
+                label = f"step_{number:02d}_{step.assertion_type}"
+                print(f"{label}: {step.brief}", flush=True)
+                diagnostics.checkpoint(f"before_{label}")
+                original_interrogate(single_step, *args, **kwargs)
+                diagnostics.checkpoint(f"after_{label}")
+                gc.collect()
+            return self
+
+        pb.Validate.interrogate = interrogate_each_step
+        v.vl.write_reports = lambda *args, **kwargs: None
         v.other_validation(bucket_name, source_path, compare_path, reports_path)
         diagnostics.checkpoint("after_other_validation")
     finally:
