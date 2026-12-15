@@ -1,0 +1,159 @@
+{
+  "Comment": "THROWAWAY, manually started. Runs the validate estimates memory diagnostics under different polars/pointblank versions, one after another; a failed variant does not stop the next (ticket 2570). Delete after the investigation.",
+  "StartAt": "A_polars2_2_pb0_26",
+  "States": {
+    "A_polars2_2_pb0_26": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "Cluster": "${polars_cluster_arn}",
+        "TaskDefinition": "${independent_cqc_task_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${public_subnet_ids},
+            "SecurityGroups": ["${independent_cqc_security_group_id}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "_03_independent_cqc-container",
+              "Environment": [
+                { "Name": "POLARS_VERBOSE", "Value": "1" },
+                { "Name": "PYTHONUNBUFFERED", "Value": "1" },
+                { "Name": "VARIANT", "Value": "A_polars2_2_pb0_26" },
+                { "Name": "ALT_PIP", "Value": "polars==2.2.0 pointblank==0.26.0 great-tables==0.23.0" }
+              ],
+              "Command": [
+                "run_variant.py", "validate_04_estimates_prototype.py",
+                "--bucket_name", "${dataset_bucket_name}",
+                "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
+                "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_matrix_validation/A_polars2_2_pb0_26/"
+              ]
+            }
+          ]
+        }
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_A", "Next": "B_polars1_44_pb1_4" }],
+      "Next": "B_polars1_44_pb1_4"
+    },
+    "B_polars1_44_pb1_4": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "Cluster": "${polars_cluster_arn}",
+        "TaskDefinition": "${independent_cqc_task_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${public_subnet_ids},
+            "SecurityGroups": ["${independent_cqc_security_group_id}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "_03_independent_cqc-container",
+              "Environment": [
+                { "Name": "POLARS_VERBOSE", "Value": "1" },
+                { "Name": "PYTHONUNBUFFERED", "Value": "1" },
+                { "Name": "VARIANT", "Value": "B_polars1_44_pb1_4" },
+                { "Name": "ALT_PIP", "Value": "polars==1.44.1 pointblank==1.4.0 great-tables==1.3.0" }
+              ],
+              "Command": [
+                "run_variant.py", "validate_04_estimates_prototype.py",
+                "--bucket_name", "${dataset_bucket_name}",
+                "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
+                "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_matrix_validation/B_polars1_44_pb1_4/"
+              ]
+            }
+          ]
+        }
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_B", "Next": "C_polars2_0_pb1_4" }],
+      "Next": "C_polars2_0_pb1_4"
+    },
+    "C_polars2_0_pb1_4": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "Cluster": "${polars_cluster_arn}",
+        "TaskDefinition": "${independent_cqc_task_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${public_subnet_ids},
+            "SecurityGroups": ["${independent_cqc_security_group_id}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "_03_independent_cqc-container",
+              "Environment": [
+                { "Name": "POLARS_VERBOSE", "Value": "1" },
+                { "Name": "PYTHONUNBUFFERED", "Value": "1" },
+                { "Name": "VARIANT", "Value": "C_polars2_0_pb1_4" },
+                { "Name": "ALT_PIP", "Value": "polars==2.0.0 pointblank==1.4.0 great-tables==1.3.0" }
+              ],
+              "Command": [
+                "run_variant.py", "validate_04_estimates_prototype.py",
+                "--bucket_name", "${dataset_bucket_name}",
+                "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
+                "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_matrix_validation/C_polars2_0_pb1_4/"
+              ]
+            }
+          ]
+        }
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_C", "Next": "D_polars2_1_pb1_4" }],
+      "Next": "D_polars2_1_pb1_4"
+    },
+    "D_polars2_1_pb1_4": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "Cluster": "${polars_cluster_arn}",
+        "TaskDefinition": "${independent_cqc_task_arn}",
+        "LaunchType": "FARGATE",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${public_subnet_ids},
+            "SecurityGroups": ["${independent_cqc_security_group_id}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "_03_independent_cqc-container",
+              "Environment": [
+                { "Name": "POLARS_VERBOSE", "Value": "1" },
+                { "Name": "PYTHONUNBUFFERED", "Value": "1" },
+                { "Name": "VARIANT", "Value": "D_polars2_1_pb1_4" },
+                { "Name": "ALT_PIP", "Value": "polars==2.1.0 pointblank==1.4.0 great-tables==1.3.0" }
+              ],
+              "Command": [
+                "run_variant.py", "validate_04_estimates_prototype.py",
+                "--bucket_name", "${dataset_bucket_name}",
+                "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
+                "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_matrix_validation/D_polars2_1_pb1_4/"
+              ]
+            }
+          ]
+        }
+      },
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_D", "Next": "Done" }],
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}
