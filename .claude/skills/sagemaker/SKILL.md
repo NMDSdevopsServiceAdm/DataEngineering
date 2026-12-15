@@ -36,8 +36,9 @@ Write real paths into the parameters cell; don't leave placeholders for the user
 1. **Title cell** (markdown): `# ` title and what it does.
 2. **Parameters**: a markdown cell explaining each parameter, then **one** code cell holding every S3 path, setting and column name, including derived names (e.g. `f"{VALUE_COLUMN}_before"`). No path or column name is written anywhere else. Include `STORAGE_OPTIONS = None` when Polars reads S3 directly.
 3. **Setup**: imports and display settings.
-4. **Analysis sections**: a markdown cell (what it does, how to read the result) before **every** code cell. Never two code cells in a row.
-5. **Results**: small summary tables last.
+4. **Analysis**: a brief markdown cell before each code cell saying what it does and/or how to read its output. Order follows the flow of the analysis.
+
+**Split into several notebooks** when the work has distinct stages or a decision point (e.g. explore, decide, then apply). Each notebook should run top to bottom without skipping cells, and stay short enough that a decision isn't buried halfway down. Say in the title cell which notebook comes next and what to decide before running it.
 
 ## Rules
 
