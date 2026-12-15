@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
 
 
 ### Changed

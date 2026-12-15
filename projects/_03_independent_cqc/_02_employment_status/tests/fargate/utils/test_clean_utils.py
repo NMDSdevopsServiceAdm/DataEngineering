@@ -196,3 +196,39 @@ class TestDedupThenRatioRules:
             check_row_order=False,
             check_column_order=False,
         )
+
+
+class TestAddWorkplaceMedianEmployeeShare:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.add_workplace_median_employee_share_test_cases
+        ],
+    )
+    def test_adds_share_median_and_gap(self, case):
+        schema_overrides = {
+            **{column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS},
+            EmpStatus.employees_pct: pl.Float32,
+            EmpStatus.submission_count: pl.UInt32,
+            EmpStatus.employees_pct_median: pl.Float32,
+            EmpStatus.employees_pct_minus_median: pl.Float32,
+        }
+        expected_lf = pl.LazyFrame(
+            case.expected_data, schema_overrides=schema_overrides
+        )
+        input_lf = expected_lf.drop(
+            EmpStatus.employees_pct,
+            EmpStatus.submission_count,
+            EmpStatus.employees_pct_median,
+            EmpStatus.employees_pct_minus_median,
+        )
+
+        returned_lf = job.add_workplace_median_employee_share(input_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
