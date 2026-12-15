@@ -20,7 +20,7 @@ Notebooks are **not committed**. They live on the instance. Claude can't reach A
    - **No:** write a fresh notebook following the structure below.
 2. Use the current ticket branch if there is one (`new-ticket` creates it). Only if you're on `main` and the work needs branch data, ask whether to create one (`<trello-number>-<short-description>`, ≤16 characters).
    - A branch's bucket exists only once a commit is pushed (CI builds it and copies main's datasets via `copy-main-data` in `.circleci/config.yml`), and its new outputs only after the step function has run on it. If the branch isn't pushed yet, push it (`git commit --allow-empty -m "<trello-number> - Start branch"` if nothing is committed; `commit-push`). Once CI has finished, the user runs the step function and the notebook points at the output it creates.
-   - Notebook-only work reading main's datasets needs no branch: point it at `sfc-main-datasets`.
+   - Default to the branch's `sfc-<workspace>-datasets` bucket. Use `sfc-main-datasets` only for main's data, e.g. as the source side of a comparison.
 
 ## Deriving S3 paths
 
