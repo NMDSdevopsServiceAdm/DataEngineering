@@ -196,7 +196,7 @@ def add_non_res_size_band(
         pl.col(known_column)
         .mean()
         .over(location_column)
-        .cut(breaks, labels=labels, left_closed=True)
+        .bin_intervals(breaks, labels=labels)
         .alias(ModelEvaluation.size_band)
     )
 
