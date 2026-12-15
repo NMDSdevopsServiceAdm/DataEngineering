@@ -243,7 +243,7 @@ def create_banded_bed_count_column(
     labels = [str(i) for i in range(len(splits[1:-1]) + 1)]
     expr = (
         pl.col(IndCQC.number_of_beds)
-        .bin_intervals(splits[1:-1], labels=labels)
+        .cut(breaks=splits[1:-1], labels=labels, left_closed=True)
         .cast(pl.String)
         .cast(pl.Float64)
     )
