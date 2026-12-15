@@ -206,11 +206,11 @@ class TestAddWorkplaceMedianEmployeeShare:
             for case in Data.add_workplace_median_employee_share_test_cases
         ],
     )
-    def test_adds_share_count_median_and_gap_and_keeps_input_unchanged(self, case):
+    def test_adds_share_median_and_gap(self, case):
         schema_overrides = {
             **{column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS},
             EmpStatus.employees_pct: pl.Float32,
-            EmpStatus.employees_pct_reported_months: pl.UInt32,
+            EmpStatus.submission_count: pl.UInt32,
             EmpStatus.employees_pct_median: pl.Float32,
             EmpStatus.employees_pct_minus_median: pl.Float32,
         }
@@ -219,7 +219,7 @@ class TestAddWorkplaceMedianEmployeeShare:
         )
         input_lf = expected_lf.drop(
             EmpStatus.employees_pct,
-            EmpStatus.employees_pct_reported_months,
+            EmpStatus.submission_count,
             EmpStatus.employees_pct_median,
             EmpStatus.employees_pct_minus_median,
         )

@@ -1357,7 +1357,7 @@ def _raw_counts_input(rows: list[tuple]) -> dict:
 
 def _employee_share_expected(rows: list[tuple]) -> dict:
     """Builds expected columns from (location, role, date, perm, temp,
-    bank_or_pool, agency, other, share, reported_months, median, gap) rows."""
+    bank_or_pool, agency, other, share, submission_count, median, gap) rows."""
     columns = list(zip(*rows))
     return {
         IndCQC.location_id: list(columns[0]),
@@ -1369,7 +1369,7 @@ def _employee_share_expected(rows: list[tuple]) -> dict:
         EmpStatus.agency_count_clean: list(columns[6]),
         EmpStatus.other_count_clean: list(columns[7]),
         EmpStatus.employees_pct: list(columns[8]),
-        EmpStatus.employees_pct_reported_months: list(columns[9]),
+        EmpStatus.submission_count: list(columns[9]),
         EmpStatus.employees_pct_median: list(columns[10]),
         EmpStatus.employees_pct_minus_median: list(columns[11]),
     }

@@ -526,7 +526,7 @@ class EmploymentStatusColumns:
     filtering_rule: str = "ascwds_emp_stat_filtering_rule"
 
     employees_pct: str = "ascwds_emp_stat_employees_pct"
-    employees_pct_reported_months: str = employees_pct + "_reported_months"
+    submission_count: str = "ascwds_emp_stat_submission_count"
     employees_pct_median: str = employees_pct + "_median"
     employees_pct_minus_median: str = employees_pct + "_minus_median"
 

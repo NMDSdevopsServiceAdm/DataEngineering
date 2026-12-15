@@ -163,7 +163,7 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
 def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds each workplace-month's employees share, and its workplace's
-    reported-month count, median share and the share minus that median.
+    submission count, median share and the share minus that median.
 
     Share is (permanent + temporary) / all five _clean counts, summed across
     job roles, so the median takes one value per month. Months with null or all-zero
@@ -178,33 +178,37 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
 
     Returns:
         pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
-            _reported_months, _median and _minus_median (negative below the
-            median) added.
+            ascwds_emp_stat_submission_count, _median and _minus_median (negative
+            below the median) added.
     """
     workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
-    permanent_and_temporary = pl.col(EmpStatus.permanent_count_clean) + pl.col(
-        EmpStatus.temporary_count_clean
-    )
+    employees = "employees"
+    total = "total"
 
     employees_pct_lf = (
         lf.filter(pl.col(EmpStatus.permanent_count_clean).is_not_null())
         .group_by(workplace_month_keys)
         .agg(
-            permanent_and_temporary.sum().alias("employees"),
-            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias("total"),
+            (
+                pl.col(EmpStatus.permanent_count_clean)
+                + pl.col(EmpStatus.temporary_count_clean)
+            )
+            .sum()
+            .alias(employees),
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(total),
         )
-        .filter(pl.col("total") > 0)
+        .filter(pl.col(total) > 0)
         .select(
             *workplace_month_keys,
-            (
-                pl.col("employees").cast(pl.Float32) / pl.col("total").cast(pl.Float32)
-            ).alias(EmpStatus.employees_pct),
+            (pl.col(employees).cast(pl.Float32) / pl.col(total).cast(pl.Float32)).alias(
+                EmpStatus.employees_pct
+            ),
         )
         .with_columns(
             pl.col(EmpStatus.employees_pct)
             .count()
             .over(IndCQC.location_id)
-            .alias(EmpStatus.employees_pct_reported_months),
+            .alias(EmpStatus.submission_count),
             pl.col(EmpStatus.employees_pct)
             .median()
             .over(IndCQC.location_id)
