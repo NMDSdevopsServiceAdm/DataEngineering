@@ -19,17 +19,17 @@ Notebooks are **not committed**. They live on the instance. Claude can't reach A
    - **Yes (repeat work):** the user downloads it from SageMaker into `notebooks/<ticket>/`. Claude reads it and personalises it: paths, parameters, column names, title. Keep its structure.
    - **No:** write a fresh notebook following the structure below.
 2. Use the current ticket branch if there is one (`new-ticket` creates it). Only if you're on `main` and the work needs branch data, ask whether to create one (`<trello-number>-<short-description>`, ≤16 characters).
-   - A branch's bucket exists only once a commit is pushed (CI builds it and copies main's datasets via `copy-main-data` in `.circleci/config.yml`), and its new outputs only after the step function has run on it. If the branch isn't pushed yet, push it (`git commit --allow-empty -m "<trello-number> - Start branch"` if nothing is committed; `commit-push`). Once CI has finished, the user runs the step function and the notebook points at the output it creates.
+   - A branch's bucket exists only once a commit is pushed (CI builds it and copies only the datasets listed under `copy-main-data` in `.circleci/config.yml`; read anything else from main's bucket, or run the step function first), and its new outputs only after the step function has run on it. If the branch isn't pushed yet, push it (`git commit --allow-empty -m "<trello-number> - Start branch"` if nothing is committed; `commit-push`). Once CI has finished, the user runs the step function and the notebook points at the output it creates.
    - Default to the branch's `sfc-<workspace>-datasets` bucket. Use `sfc-main-datasets` only for main's data, e.g. as the source side of a comparison.
 
 ## Deriving S3 paths
 
-Write real paths into the parameters cell; don't leave placeholders for the user to fill in.
+Write real paths into the parameters cell, not placeholders. Derive the bucket name even if the branch isn't pushed yet.
 
-- **Bucket:** `sfc-<workspace>-datasets`, where the workspace is the git branch lowercased with non-alphanumerics replaced by `-` (30 characters max). Main is `sfc-main-datasets`.
-- **Layout:** `s3://<bucket>/domain=<domain>/dataset=<dataset>/` (some datasets add `version=<x>/`). Take `<domain>` and `<dataset>` from the step function's `--source` / `--destination` arguments in `terraform/pipeline/step-functions/` (`dynamic/*.json` and the top-level files).
-- **Output prefix:** the step function's `--destination` for the stage being analysed. For comparisons, source = main's bucket, compare = the branch's.
-- A notebook writes only to the output location named in its parameters cell.
+- **Bucket:** `sfc-<workspace>-datasets`, where the workspace is the git branch lowercased with each run of non-alphanumerics replaced by one `-` (30 characters max). Main is `sfc-main-datasets`.
+- **Layout:** `s3://<bucket>/domain=<domain>/dataset=<dataset>/` (some datasets add `version=<x>/`). Find `<domain>`, `<dataset>` and any version by searching `domain=` in `terraform/pipeline/step-functions/` (`dynamic/*.json` and top-level files). Paths use `${dataset_bucket_uri}` for the bucket; flag names vary, and values can sit on their own line.
+- **Output prefix:** the step function's destination path for the stage being analysed. For comparisons, source = main's bucket, compare = the branch's.
+- If a notebook writes anything, it writes only to the output location named in its parameters cell.
 
 ## Structure
 
