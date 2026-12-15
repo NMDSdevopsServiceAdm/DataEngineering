@@ -41,7 +41,7 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
-- Upgraded Python from 3.11 to 3.15, including Docker images, CI and the pinned numpy, pandas, pyarrow, scikit-learn and pyyaml versions needed for 3.15 wheels.
+- Upgraded Python from 3.11 to 3.15, with the dependency pins it needs (numpy, pandas, pyarrow, scikit-learn, pyyaml).
 - Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, keeping rounding half away from zero and making tests independent of join row order.
 - Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
