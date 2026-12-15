@@ -22,7 +22,6 @@ def main(
     lf = cUtils.deduplicate_employment_status_counts(lf)
     lf = cUtils.create_clean_count_columns(lf)
     lf = cUtils.null_counts_for_low_org_ratio(lf)
-    lf = cUtils.null_counts_for_low_location_ratio(lf)
     lf = cUtils.create_employment_status_pct_columns(lf)
 
     utils.sink_to_parquet(

@@ -109,6 +109,35 @@ class TestNullColumnsWhereGroupShareTooLow:
             check_column_order=False,
         )
 
+    @pytest.mark.parametrize(
+        "other_count, expect_nulled",
+        [
+            pytest.param(9, False, id="keeps_group_with_total_below_minimum"),
+            pytest.param(10, True, id="nulls_group_with_total_at_minimum"),
+        ],
+    )
+    def test_only_nulls_groups_with_total_at_or_above_minimum_total(
+        self, other_count, expect_nulled
+    ):
+        input_lf = pl.LazyFrame({"grp": ["g"], "a": [0], "c": [other_count]})
+        expected_c = None if expect_nulled else other_count
+
+        returned_lf = job.null_columns_where_group_share_too_low(
+            input_lf,
+            partition_by_columns=["grp"],
+            total_columns=["a", "c"],
+            share_columns=["a"],
+            columns_to_null=["c"],
+            maximum_share=0.05,
+            minimum_total=10,
+        )
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            pl.LazyFrame({"grp": ["g"], "a": [0], "c": [expected_c]}),
+            check_dtypes=False,
+        )
+
     def test_raises_when_share_columns_are_not_a_subset_of_total_columns(self):
         input_lf = pl.LazyFrame({"grp": ["g"], "a": [1], "b": [1]})
 

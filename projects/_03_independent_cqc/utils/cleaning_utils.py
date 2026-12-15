@@ -220,10 +220,12 @@ def null_columns_where_group_share_too_low(
     share_columns: list[str],
     columns_to_null: list[str],
     maximum_share: float,
+    minimum_total: float | None = None,
 ) -> pl.LazyFrame:
     """
     Nulls `columns_to_null` for every row in a group where `share_columns` make
-    up at most `maximum_share` of the group's total.
+    up at most `maximum_share` of the group's total, and the total is at least
+    `minimum_total` (if given).
 
     Per group, sums `total_columns` across all rows for the total and
     `share_columns` for the numerator. The decision is broadcast to every row of
@@ -243,6 +245,8 @@ def null_columns_where_group_share_too_low(
         share_columns (list[str]): Columns summed for the numerator.
         columns_to_null (list[str]): Columns to null for flagged groups.
         maximum_share (float): Largest numerator / total share that is nulled.
+        minimum_total (float | None): Smallest group total that is nulled. No
+            minimum if None.
 
     Returns:
         pl.LazyFrame: The input LazyFrame with `columns_to_null` nulled for
@@ -262,11 +266,12 @@ def null_columns_where_group_share_too_low(
         [pl.col(c).is_not_null() for c in partition_by_columns]
     )
 
+    group_total_over = group_total.over(partition_by_columns)
     share_too_low = partition_is_not_null & (
-        group_share_total.over(partition_by_columns)
-        / group_total.over(partition_by_columns)
-        <= maximum_share
+        group_share_total.over(partition_by_columns) / group_total_over <= maximum_share
     )
+    if minimum_total is not None:
+        share_too_low = share_too_low & (group_total_over >= minimum_total)
 
     # Computed once into a flag column, so each `when` below reads it rather than
     # re-evaluating the window expressions for every column.
