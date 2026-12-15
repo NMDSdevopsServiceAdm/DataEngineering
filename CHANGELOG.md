@@ -7,6 +7,20 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
+
+
+### Changed
+
+
+### Improved
+
+
+### Fixed
+
+
+## [v2026.11.0] - 15/12/2026
+
+### Added
 - Added latitude and longitude to the merged and monthly coverage datasets, with validation checks.
 - Added `provider_id`, `current_region`, `current_cssr` and `primary_service_type` to the SLV estimates dataset, with validation checks.
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
