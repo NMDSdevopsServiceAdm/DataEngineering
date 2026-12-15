@@ -18,9 +18,9 @@ Notebooks are **not committed**. They live on the instance. Claude can't reach A
 1. Ask: "Does a similar notebook already exist on the instance?"
    - **Yes (repeat work):** the user downloads it from SageMaker into `notebooks/<ticket>/`. Claude reads it and personalises it: paths, parameters, column names, title. Keep its structure.
    - **No:** write a fresh notebook following the structure below.
-2. Ask: "Does this need branch data?" A branch's bucket only exists once a commit is pushed (CI builds it and copies main's datasets in via `copy-main-data` in `.circleci/config.yml`), and its new outputs only exist after the step function has run on it.
-   - **Yes:** create the branch (`<trello-number>-<short-description>`, ≤16 characters), `git commit --allow-empty -m "<trello-number> - Start branch"` and push it (`commit-push`). Once CI has finished, the user runs the step function; the notebook then points at the output it creates.
-   - **No** (notebook-only work, reading main's datasets): no branch or commit, and no branch data exists. Point the notebook at `sfc-main-datasets`.
+2. Use the current ticket branch if there is one (`new-ticket` creates it). Only if you're on `main` and the work needs branch data, ask whether to create one (`<trello-number>-<short-description>`, ≤16 characters).
+   - A branch's bucket exists only once a commit is pushed (CI builds it and copies main's datasets via `copy-main-data` in `.circleci/config.yml`), and its new outputs only after the step function has run on it. If the branch isn't pushed yet, push it (`git commit --allow-empty -m "<trello-number> - Start branch"` if nothing is committed; `commit-push`). Once CI has finished, the user runs the step function and the notebook points at the output it creates.
+   - Notebook-only work reading main's datasets needs no branch: point it at `sfc-main-datasets`.
 
 ## Deriving S3 paths
 
