@@ -242,6 +242,38 @@ class TestCreateASCWDSJobRoleRollingRatio:
             rel_tol=0.0001,
         )
 
+    def test_rolling_ratio_is_never_negative_when_window_totals_cancel_to_zero(self):
+        # Float32 rolling sums of these totals leave a tiny negative residue once the window
+        # has moved past the two non-zero months.
+        ratios = [0.029411765, 0.05882353, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        input_lf = pl.LazyFrame(
+            {
+                IndCQC.location_id: [f"1-{i}" for i in range(len(ratios))],
+                IndCQC.cqc_location_import_date: [
+                    date(2015, month, 1) for month in range(1, len(ratios) + 1)
+                ],
+                IndCQC.primary_service_type: PrimaryServiceType.care_home_only,
+                IndCQC.main_job_role_clean_labelled: "role",
+                IndCQC.estimate_filled_posts: 5.0,
+                IndCQC.ascwds_job_role_ratios: ratios,
+            },
+            schema={
+                IndCQC.location_id: pl.String,
+                IndCQC.cqc_location_import_date: pl.Date,
+                IndCQC.primary_service_type: pl.String,
+                IndCQC.main_job_role_clean_labelled: pl.String,
+                IndCQC.estimate_filled_posts: pl.Float32,
+                IndCQC.ascwds_job_role_ratios: pl.Float32,
+            },
+        )
+
+        returned_lf = job.create_ascwds_job_role_rolling_ratio(
+            input_lf, extrapolation_period="2y", interpolation_cap_period="5y"
+        )
+
+        returned_ratios = returned_lf.collect()[IndCQC.ascwds_job_role_rolling_ratio]
+        assert returned_ratios.min() >= 0
+
 
 class TestEstimateFilledPostsSizeGroupExpression:
     def test_estimate_filled_posts_size_group_expression(self):
