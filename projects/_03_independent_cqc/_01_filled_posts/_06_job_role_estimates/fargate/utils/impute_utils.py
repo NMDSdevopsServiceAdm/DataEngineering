@@ -226,7 +226,9 @@ def create_ascwds_job_role_rolling_ratio(
 
     Steps:
         1. Total the ratios and count the contributing workplaces per month, pre-aggregated so
-           the calculation stays within the Polars streaming engine.
+           the calculation stays within the Polars streaming engine. Totals are Float64: the
+           rolling sum adds and subtracts as the window moves, and in Float32 it can leave a
+           small negative residue where the true total is zero.
         2. Roll both totals over a 6-month window on this small aggregated dataset.
         3. Divide one total by the other, carrying the nearest known ratio into any group with
            no contributing workplaces.
@@ -265,6 +267,7 @@ def create_ascwds_job_role_rolling_ratio(
     # polars_streaming: groupby-agg pre-aggregation workaround; data reduction allows streaming but limits flexibility
     monthly_totals_lf = estimated_job_role_posts_lf.group_by(monthly_groups).agg(
         pl.col(IndCQC.imputed_job_role_ratios_for_trendline)
+        .cast(pl.Float64)
         .sum()
         .alias(TempCols.ratio_total),
         pl.col(IndCQC.imputed_job_role_ratios_for_trendline)
