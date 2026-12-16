@@ -1355,6 +1355,26 @@ def _raw_counts_input(rows: list[tuple]) -> dict:
     }
 
 
+def _employee_share_expected(rows: list[tuple]) -> dict:
+    """Builds expected columns from (location, role, date, perm, temp,
+    bank_or_pool, agency, other, share, submission_count, median, gap) rows."""
+    columns = list(zip(*rows))
+    return {
+        IndCQC.location_id: list(columns[0]),
+        IndCQC.published_job_role_label: list(columns[1]),
+        IndCQC.ascwds_workplace_import_date: list(columns[2]),
+        EmpStatus.permanent_count_clean: list(columns[3]),
+        EmpStatus.temporary_count_clean: list(columns[4]),
+        EmpStatus.bank_or_pool_count_clean: list(columns[5]),
+        EmpStatus.agency_count_clean: list(columns[6]),
+        EmpStatus.other_count_clean: list(columns[7]),
+        EmpStatus.employees_pct: list(columns[8]),
+        EmpStatus.submission_count: list(columns[9]),
+        EmpStatus.employees_pct_median: list(columns[10]),
+        EmpStatus.employees_pct_minus_median: list(columns[11]),
+    }
+
+
 @dataclass
 class TestCleanUtilsData:
 
@@ -1389,158 +1409,6 @@ class TestCleanUtilsData:
                     EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
                     EmploymentStatusFilteringRule.missing_data,
                     EmploymentStatusFilteringRule.missing_data,
-                ],
-            },
-        ),
-    ]
-
-    dedup_then_location_ratio_test_cases = [
-        CleanUtilsTestCase(
-            id="location_keeps_all_roles_when_any_role_changed_in_the_workplace",
-            input_data=_raw_counts_input(
-                [
-                    # Role A changes on the 2nd date, role B doesn't. Workplace
-                    # dedup keeps both roles, so the location ratio uses both
-                    # (10 of 20 permanent/temporary). Per-role dedup would null
-                    # role B and wrongly flag the location on role A alone.
-                    ("org2", "loc3", "A", CLEAN_UTILS_IMPORT_DATE, 0, 0, 0, 0, 9),
-                    ("org2", "loc3", "A", date(2024, 2, 1), 0, 0, 0, 0, 10),
-                    ("org2", "loc3", "B", CLEAN_UTILS_IMPORT_DATE, 5, 5, 0, 0, 0),
-                    ("org2", "loc3", "B", date(2024, 2, 1), 5, 5, 0, 0, 0),
-                ]
-            ),
-            expected_data={
-                IndCQC.location_id: ["loc3", "loc3"],
-                IndCQC.published_job_role_label: ["A", "B"],
-                EmpStatus.permanent_count_clean: [0, 5],
-                EmpStatus.other_count_clean: [10, 0],
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 2,
-            },
-        ),
-    ]
-
-    null_counts_for_low_location_ratio_test_cases = [
-        CleanUtilsTestCase(
-            id="sums_permanent_and_temporary_across_job_roles_before_comparing_to_location_staff",
-            input_data={
-                IndCQC.location_id: [
-                    "loc_low_ratio",
-                    "loc_low_ratio",
-                    "loc_high_ratio",
-                    "loc_high_ratio",
-                    "loc_small_ok",
-                ],
-                IndCQC.establishment_id: [
-                    "est_low_ratio",
-                    "est_low_ratio",
-                    "est_high_ratio",
-                    "est_high_ratio",
-                    "est_small_ok",
-                ],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 5,
-                EmpStatus.permanent_count_clean: [0, 0, 1, 0, 1],
-                EmpStatus.temporary_count_clean: [0, 0, 0, 0, 0],
-                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, 0],
-                EmpStatus.agency_count_clean: [0, 0, 0, 0, 0],
-                EmpStatus.other_count_clean: [10, 10, 9, 10, 4],
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 5,
-            },
-            expected_data={
-                IndCQC.location_id: [
-                    "loc_low_ratio",
-                    "loc_low_ratio",
-                    "loc_high_ratio",
-                    "loc_high_ratio",
-                    "loc_small_ok",
-                ],
-                IndCQC.establishment_id: [
-                    "est_low_ratio",
-                    "est_low_ratio",
-                    "est_high_ratio",
-                    "est_high_ratio",
-                    "est_small_ok",
-                ],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 5,
-                EmpStatus.permanent_count_clean: [None, None, 1, 0, 1],
-                EmpStatus.temporary_count_clean: [None, None, 0, 0, 0],
-                EmpStatus.bank_or_pool_count_clean: [None, None, 0, 0, 0],
-                EmpStatus.agency_count_clean: [None, None, 0, 0, 0],
-                EmpStatus.other_count_clean: [None, None, 9, 10, 4],
-                EmpStatus.filtering_rule: [
-                    EmploymentStatusFilteringRule.location_level_low_permanent_temporary_ratio,
-                    EmploymentStatusFilteringRule.location_level_low_permanent_temporary_ratio,
-                    EmploymentStatusFilteringRule.populated,
-                    EmploymentStatusFilteringRule.populated,
-                    EmploymentStatusFilteringRule.populated,
-                ],
-            },
-        ),
-        CleanUtilsTestCase(
-            id="uses_clean_counts_not_raw_counts_for_the_ratio",
-            input_data={
-                # loc_a: raw ratio is fine (0.5) but clean is 0, so it's nulled.
-                # loc_b: raw ratio is 0 but clean is 0.1, so it's kept.
-                IndCQC.location_id: ["loc_a", "loc_b"],
-                IndCQC.establishment_id: ["est_a", "est_b"],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 2,
-                EmpStatus.permanent_count: [5, 0],
-                EmpStatus.temporary_count: [0, 0],
-                EmpStatus.bank_or_pool_count: [0, 0],
-                EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [5, 10],
-                EmpStatus.permanent_count_clean: [0, 1],
-                EmpStatus.temporary_count_clean: [0, 0],
-                EmpStatus.bank_or_pool_count_clean: [0, 0],
-                EmpStatus.agency_count_clean: [0, 0],
-                EmpStatus.other_count_clean: [10, 9],
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 2,
-            },
-            expected_data={
-                IndCQC.location_id: ["loc_a", "loc_b"],
-                IndCQC.establishment_id: ["est_a", "est_b"],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE] * 2,
-                EmpStatus.permanent_count: [5, 0],
-                EmpStatus.temporary_count: [0, 0],
-                EmpStatus.bank_or_pool_count: [0, 0],
-                EmpStatus.agency_count: [0, 0],
-                EmpStatus.other_count: [5, 10],
-                EmpStatus.permanent_count_clean: [None, 1],
-                EmpStatus.temporary_count_clean: [None, 0],
-                EmpStatus.bank_or_pool_count_clean: [None, 0],
-                EmpStatus.agency_count_clean: [None, 0],
-                EmpStatus.other_count_clean: [None, 9],
-                EmpStatus.filtering_rule: [
-                    EmploymentStatusFilteringRule.location_level_low_permanent_temporary_ratio,
-                    EmploymentStatusFilteringRule.populated,
-                ],
-            },
-        ),
-        CleanUtilsTestCase(
-            id="keeps_org_level_reason_when_location_ratio_also_fails",
-            input_data={
-                IndCQC.location_id: ["loc_org_nulled"],
-                IndCQC.establishment_id: ["est_org_nulled"],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE],
-                EmpStatus.permanent_count_clean: [None],
-                EmpStatus.temporary_count_clean: [None],
-                EmpStatus.bank_or_pool_count_clean: [None],
-                EmpStatus.agency_count_clean: [None],
-                EmpStatus.other_count_clean: [None],
-                EmpStatus.filtering_rule: [
-                    EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio
-                ],
-            },
-            expected_data={
-                IndCQC.location_id: ["loc_org_nulled"],
-                IndCQC.establishment_id: ["est_org_nulled"],
-                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE],
-                EmpStatus.permanent_count_clean: [None],
-                EmpStatus.temporary_count_clean: [None],
-                EmpStatus.bank_or_pool_count_clean: [None],
-                EmpStatus.agency_count_clean: [None],
-                EmpStatus.other_count_clean: [None],
-                EmpStatus.filtering_rule: [
-                    EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio
                 ],
             },
         ),
@@ -1591,9 +1459,9 @@ class TestCleanUtilsData:
             },
         ),
         CleanUtilsTestCase(
-            id="nulls_small_org_with_no_permanent_or_temporary_staff",
+            id="does_not_null_org_below_minimum_staff_despite_low_ratio",
             input_data={
-                # No minimum size: 4 staff and none permanent/temporary fails.
+                # 4 staff in total is below the minimum of 10, so it's kept.
                 IndCQC.organisation_id: ["org2"] * 4,
                 IndCQC.location_id: ["loc1", "loc1", "loc2", "loc2"],
                 IndCQC.establishment_id: ["est1", "est1", "est2", "est2"],
@@ -1625,15 +1493,51 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count: [0, 0, 0, 0],
                 EmpStatus.agency_count: [0, 0, 0, 0],
                 EmpStatus.other_count: [1, 1, 1, 1],
-                EmpStatus.permanent_count_clean: [None] * 4,
-                EmpStatus.temporary_count_clean: [None] * 4,
-                EmpStatus.bank_or_pool_count_clean: [None] * 4,
-                EmpStatus.agency_count_clean: [None] * 4,
-                EmpStatus.other_count_clean: [None] * 4,
+                EmpStatus.permanent_count_clean: [0, 0, 0, 0],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0],
+                EmpStatus.other_count_clean: [1, 1, 1, 1],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="nulls_single_workplace_org_at_minimum_staff_with_no_permanent_or_temporary",
+            input_data={
+                IndCQC.organisation_id: ["org2"],
+                IndCQC.location_id: ["loc1"],
+                IndCQC.establishment_id: ["est1"],
+                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE],
+                EmpStatus.permanent_count: [0],
+                EmpStatus.permanent_count_clean: [0],
+                EmpStatus.temporary_count: [0],
+                EmpStatus.temporary_count_clean: [0],
+                EmpStatus.bank_or_pool_count: [0],
+                EmpStatus.bank_or_pool_count_clean: [0],
+                EmpStatus.agency_count: [0],
+                EmpStatus.agency_count_clean: [0],
+                EmpStatus.other_count: [10],
+                EmpStatus.other_count_clean: [10],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated],
+            },
+            expected_data={
+                IndCQC.organisation_id: ["org2"],
+                IndCQC.location_id: ["loc1"],
+                IndCQC.establishment_id: ["est1"],
+                IndCQC.ascwds_workplace_import_date: [CLEAN_UTILS_IMPORT_DATE],
+                EmpStatus.permanent_count: [0],
+                EmpStatus.temporary_count: [0],
+                EmpStatus.bank_or_pool_count: [0],
+                EmpStatus.agency_count: [0],
+                EmpStatus.other_count: [10],
+                EmpStatus.permanent_count_clean: [None],
+                EmpStatus.temporary_count_clean: [None],
+                EmpStatus.bank_or_pool_count_clean: [None],
+                EmpStatus.agency_count_clean: [None],
+                EmpStatus.other_count_clean: [None],
                 EmpStatus.filtering_rule: [
                     EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio
-                ]
-                * 4,
+                ],
             },
         ),
         CleanUtilsTestCase(
@@ -1909,3 +1813,56 @@ class TestCleanUtilsData:
             },
         ),
     ]
+
+    add_workplace_median_employee_share_test_cases = [
+        CleanUtilsTestCase(
+            id="median_takes_one_value_per_month_not_per_role",
+            input_data={},
+            # Jan has 3 role rows (share 0.8); Feb and Mar have 1 each (0.2, 0.4).
+            # The median of the 3 monthly shares is 0.4. The median of all 5 role
+            # rows would be 0.8, because Jan's 3 rows would count three times.
+            expected_data=_employee_share_expected(
+                [
+                    ("loc1", "A", date(2024, 1, 1), 2, 0, 0, 0, 0, 0.8, 3, 0.4, 0.4),
+                    ("loc1", "B", date(2024, 1, 1), 1, 1, 0, 0, 0, 0.8, 3, 0.4, 0.4),
+                    ("loc1", "C", date(2024, 1, 1), 0, 0, 0, 0, 1, 0.8, 3, 0.4, 0.4),
+                    ("loc1", "A", date(2024, 2, 1), 1, 0, 0, 0, 4, 0.2, 3, 0.4, -0.2),
+                    ("loc1", "A", date(2024, 3, 1), 2, 0, 0, 0, 3, 0.4, 3, 0.4, 0.0),
+                ]
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="null_months_are_ignored_and_left_null",
+            input_data={},
+            expected_data=_employee_share_expected(
+                [
+                    ("loc2", "A", date(2024, 1, 1), 1, 0, 0, 0, 1, 0.5, 2, 0.375, 0.125),
+                    ("loc2", "A", date(2024, 2, 1), None, None, None, None, None, None, None, None, None),
+                    ("loc2", "A", date(2024, 3, 1), 1, 0, 0, 0, 3, 0.25, 2, 0.375, -0.125),
+                ]
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="workplaces_are_independent_and_all_null_workplace_stays_null",
+            input_data={},
+            expected_data=_employee_share_expected(
+                [
+                    ("loc3", "A", date(2024, 1, 1), 2, 0, 0, 0, 0, 1.0, 1, 1.0, 0.0),
+                    ("loc4", "A", date(2024, 1, 1), 1, 1, 0, 0, 2, 0.5, 2, 0.5, 0.0),
+                    ("loc4", "A", date(2024, 2, 1), 1, 1, 0, 0, 2, 0.5, 2, 0.5, 0.0),
+                    ("loc5", "A", date(2024, 1, 1), None, None, None, None, None, None, None, None, None),
+                ]
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="all_zero_counts_month_is_ignored_and_left_null",
+            input_data={},
+            expected_data=_employee_share_expected(
+                [
+                    ("loc6", "A", date(2024, 1, 1), 1, 0, 0, 0, 1, 0.5, 2, 0.375, 0.125),
+                    ("loc6", "A", date(2024, 2, 1), 0, 0, 0, 0, 0, None, None, None, None),
+                    ("loc6", "A", date(2024, 3, 1), 1, 0, 0, 0, 3, 0.25, 2, 0.375, -0.125),
+                ]
+            ),
+        ),
+    ]  # fmt: skip

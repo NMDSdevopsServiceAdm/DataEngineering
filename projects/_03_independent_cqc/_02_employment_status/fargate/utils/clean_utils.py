@@ -9,9 +9,6 @@ from utils.column_names.ind_cqc_pipeline_columns import (
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_values.categorical_column_values import EmploymentStatusFilteringRule
 
-LOCATION_PERMANENT_TEMPORARY_RATIO_THRESHOLD = 0.01
-ORG_PERMANENT_TEMPORARY_RATIO_THRESHOLD = 0.05
-
 DEDUP_TO_CLEAN_COUNT_COLUMNS: dict[str, str] = {
     EmpStatus.permanent_count_dedup: EmpStatus.permanent_count_clean,
     EmpStatus.temporary_count_dedup: EmpStatus.temporary_count_clean,
@@ -121,12 +118,12 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
 
 def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Nulls an org's _clean counts where permanent+temporary is 5% or less of its
-    staff, and updates ascwds_emp_stat_filtering_rule where still 'populated'.
+    Nulls an org's _clean counts where its staff total is 10 or more and
+    permanent+temporary is 5% or less of it, and updates
+    ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    The ratio uses raw counts, not _clean: dedup nulls every row of a workplace
-    whose counts are unchanged, so a small stable location would drop out of the
-    org total. (location_id, published_job_role_label,
+    Uses raw counts, not _clean: dedup nulls unchanged workplaces, which would
+    drop them from the org total. (location_id, published_job_role_label,
     ascwds_workplace_import_date) is a unique key, so raw counts can't
     double-count.
 
@@ -138,6 +135,9 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
             flagged orgs.
     """
+    maximum_org_ratio = 0.05
+    minimum_org_staff = 10
+
     lf = cleaningUtils.null_columns_where_group_share_too_low(
         lf,
         partition_by_columns=[
@@ -147,7 +147,8 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         total_columns=RAW_COUNT_COLUMNS,
         share_columns=[EmpStatus.permanent_count, EmpStatus.temporary_count],
         columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=ORG_PERMANENT_TEMPORARY_RATIO_THRESHOLD,
+        maximum_share=maximum_org_ratio,
+        minimum_total=minimum_org_staff,
     )
     return filtering_utils.update_filtering_rule(
         lf,
@@ -159,42 +160,65 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def null_counts_for_low_location_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
+def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Nulls a location's _clean counts where permanent+temporary is 1% or less of
-    its staff, and updates ascwds_emp_stat_filtering_rule where still
-    'populated', so an org-level reason stands if both rules fail.
+    Adds each workplace-month's employees share, and its workplace's
+    submission count, median share and the share minus that median.
 
-    The ratio uses the _clean counts, so rows already nulled by the org rule
-    drop out of the group.
+    Share is (permanent + temporary) / all five _clean counts, summed across
+    job roles, so the median takes one value per month. Months with null or all-zero
+    _clean counts aren't reported and get null in all four new columns.
+
+    Shares are built on a one-row-per-workplace-month frame and joined back,
+    which peaked lower on memory than `.over()` on the wide frame.
 
     Args:
-        lf (pl.LazyFrame): dataset with the _clean counts and
-            ascwds_emp_stat_filtering_rule.
+        lf (pl.LazyFrame): dataset with the _clean counts, one row per
+            workplace-month and job role.
 
     Returns:
-        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
-            flagged locations.
+        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
+            ascwds_emp_stat_submission_count, _median and _minus_median (negative
+            below the median) added.
     """
-    lf = cleaningUtils.null_columns_where_group_share_too_low(
-        lf,
-        partition_by_columns=[
-            IndCQC.location_id,
-            IndCQC.ascwds_workplace_import_date,
-        ],
-        total_columns=CLEAN_COUNT_COLUMNS,
-        share_columns=[
-            EmpStatus.permanent_count_clean,
-            EmpStatus.temporary_count_clean,
-        ],
-        columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=LOCATION_PERMANENT_TEMPORARY_RATIO_THRESHOLD,
+    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
+    employees = "employees"
+    total = "total"
+
+    employees_pct_lf = (
+        lf.filter(pl.col(EmpStatus.permanent_count_clean).is_not_null())
+        .group_by(workplace_month_keys)
+        .agg(
+            (
+                pl.col(EmpStatus.permanent_count_clean)
+                + pl.col(EmpStatus.temporary_count_clean)
+            )
+            .sum()
+            .alias(employees),
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(total),
+        )
+        .filter(pl.col(total) > 0)
+        .select(
+            *workplace_month_keys,
+            (pl.col(employees).cast(pl.Float32) / pl.col(total).cast(pl.Float32)).alias(
+                EmpStatus.employees_pct
+            ),
+        )
+        .with_columns(
+            pl.col(EmpStatus.employees_pct)
+            .count()
+            .over(IndCQC.location_id)
+            .alias(EmpStatus.submission_count),
+            pl.col(EmpStatus.employees_pct)
+            .median()
+            .over(IndCQC.location_id)
+            .alias(EmpStatus.employees_pct_median),
+        )
+        .with_columns(
+            (
+                pl.col(EmpStatus.employees_pct) - pl.col(EmpStatus.employees_pct_median)
+            ).alias(EmpStatus.employees_pct_minus_median)
+        )
     )
-    return filtering_utils.update_filtering_rule(
-        lf,
-        EmpStatus.filtering_rule,
-        EmpStatus.permanent_count_clean,
-        EmploymentStatusFilteringRule.populated,
-        EmploymentStatusFilteringRule.location_level_low_permanent_temporary_ratio,
-        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
-    )
+
+    return lf.join(employees_pct_lf, on=workplace_month_keys, how="left")

@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
+
+
+### Changed
+- Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
+
+
+### Improved
+
+
+### Fixed
+
+
+## [v2026.11.0] - 15/12/2026
+
+### Added
 - Added latitude and longitude to the merged and monthly coverage datasets, with validation checks.
 - Added `provider_id`, `current_region`, `current_cssr` and `primary_service_type` to the SLV estimates dataset, with validation checks.
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
@@ -61,6 +77,7 @@ All notable changes to this project will be documented in this file.
 - The assessment workbook's "Comp prev publication" sheet shows percentage changes instead of filled post counts.
 - Replaced negative (not known/recorded) values in the Hackathon Worker Turnover job's raw worker columns with null.
 - Publication output rows list England, Eastern and East Midlands first, then the other regions alphabetically, with main services in their published order.
+- Removed the location-level permanent and temporary ratio rule from the Employment Status clean job; the organisation-level rule now needs 10 or more staff.
 
 ### Improved
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.

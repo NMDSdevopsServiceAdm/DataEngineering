@@ -145,28 +145,6 @@ class TestCreateEmploymentStatusPercentageColumns:
         assert returned_lf == percentage_share_horizontal_mock.return_value
 
 
-class TestNullCountsForLowLocationRatio:
-    @pytest.mark.parametrize(
-        "case",
-        [
-            pytest.param(case, id=case.id)
-            for case in Data.null_counts_for_low_location_ratio_test_cases
-        ],
-    )
-    def test_nulls_clean_counts_only_where_location_ratio_is_too_low(self, case):
-        test_lf = build_input_lf(case.input_data)
-        expected_lf = build_expected_lf(case.expected_data)
-
-        returned_lf = job.null_counts_for_low_location_ratio(test_lf)
-
-        pl_testing.assert_frame_equal(
-            returned_lf,
-            expected_lf,
-            check_row_order=False,
-            check_column_order=False,
-        )
-
-
 class TestNullCountsForLowOrgRatio:
     @pytest.mark.parametrize(
         "case",
@@ -219,27 +197,34 @@ class TestDedupThenRatioRules:
             check_column_order=False,
         )
 
+
+class TestAddWorkplaceMedianEmployeeShare:
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param(case, id=case.id)
-            for case in Data.dedup_then_location_ratio_test_cases
+            for case in Data.add_workplace_median_employee_share_test_cases
         ],
     )
-    def test_location_rule_on_workplace_level_dedup_output(self, case):
-        test_lf = build_input_lf(case.input_data)
-        expected_lf = build_expected_lf(case.expected_data)
-
-        returned_lf = job.null_counts_for_low_location_ratio(
-            job.null_counts_for_low_org_ratio(
-                job.create_clean_count_columns(
-                    job.deduplicate_employment_status_counts(test_lf)
-                )
-            )
+    def test_adds_share_median_and_gap(self, case):
+        schema_overrides = {
+            **{column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS},
+            EmpStatus.employees_pct: pl.Float32,
+            EmpStatus.submission_count: pl.UInt32,
+            EmpStatus.employees_pct_median: pl.Float32,
+            EmpStatus.employees_pct_minus_median: pl.Float32,
+        }
+        expected_lf = pl.LazyFrame(
+            case.expected_data, schema_overrides=schema_overrides
         )
-        returned_lf = returned_lf.filter(
-            pl.col(IndCQC.cqc_location_import_date) == self.SECOND_IMPORT_DATE
-        ).select(list(case.expected_data))
+        input_lf = expected_lf.drop(
+            EmpStatus.employees_pct,
+            EmpStatus.submission_count,
+            EmpStatus.employees_pct_median,
+            EmpStatus.employees_pct_minus_median,
+        )
+
+        returned_lf = job.add_workplace_median_employee_share(input_lf)
 
         pl_testing.assert_frame_equal(
             returned_lf,
