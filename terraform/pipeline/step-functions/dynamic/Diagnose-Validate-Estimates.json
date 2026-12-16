@@ -1,8 +1,8 @@
 {
-  "Comment": "THROWAWAY, manually started. Runs the validate estimates memory diagnostics per validation step (cumulative and all-at-once, both with collect_tbl_checked=False), ticket 2570. Delete after the investigation.",
-  "StartAt": "CumulativeNoTbl",
+  "Comment": "THROWAWAY, manually started. Runs the real validate estimates job under memory diagnostics (ticket 2570). Delete after the investigation.",
+  "StartAt": "ValidateEstimates",
   "States": {
-    "CumulativeNoTbl": {
+    "ValidateEstimates": {
       "Type": "Task",
       "Resource": "arn:aws:states:::ecs:runTask.sync",
       "Parameters": {
@@ -23,57 +23,19 @@
               "Environment": [
                 { "Name": "POLARS_VERBOSE", "Value": "1" },
                 { "Name": "PYTHONUNBUFFERED", "Value": "1" },
-                { "Name": "MODE", "Value": "cumulative_no_tbl" }
+                { "Name": "DIAG_BUCKET", "Value": "${dataset_bucket_name}" }
               ],
               "Command": [
-                "validate_04_estimates_prototype.py",
+                "run_with_diagnostics.py", "validate_04_estimates.py",
                 "--bucket_name", "${dataset_bucket_name}",
                 "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
                 "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
-                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/CumulativeNoTbl/"
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/ValidateEstimates/"
               ]
             }
           ]
         }
       },
-      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_A", "Next": "AllAtOnceNoTbl" }],
-      "Next": "AllAtOnceNoTbl"
-    },
-    "AllAtOnceNoTbl": {
-      "Type": "Task",
-      "Resource": "arn:aws:states:::ecs:runTask.sync",
-      "Parameters": {
-        "Cluster": "${polars_cluster_arn}",
-        "TaskDefinition": "${independent_cqc_task_arn}",
-        "LaunchType": "FARGATE",
-        "NetworkConfiguration": {
-          "AwsvpcConfiguration": {
-            "Subnets": ${public_subnet_ids},
-            "SecurityGroups": ["${independent_cqc_security_group_id}"],
-            "AssignPublicIp": "ENABLED"
-          }
-        },
-        "Overrides": {
-          "ContainerOverrides": [
-            {
-              "Name": "_03_independent_cqc-container",
-              "Environment": [
-                { "Name": "POLARS_VERBOSE", "Value": "1" },
-                { "Name": "PYTHONUNBUFFERED", "Value": "1" },
-                { "Name": "MODE", "Value": "all_at_once_no_tbl" }
-              ],
-              "Command": [
-                "validate_04_estimates_prototype.py",
-                "--bucket_name", "${dataset_bucket_name}",
-                "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
-                "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
-                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/AllAtOnceNoTbl/"
-              ]
-            }
-          ]
-        }
-      },
-      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_A", "Next": "Done" }],
       "Next": "Done"
     },
     "Done": { "Type": "Succeed" }

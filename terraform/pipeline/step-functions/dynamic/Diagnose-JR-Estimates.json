@@ -362,7 +362,7 @@
                                 { "Name": "DIAG_BUCKET", "Value": "${dataset_bucket_name}" }
                               ],
                               "Command": [
-                                "validate_04_estimates_prototype.py",
+                                "run_with_diagnostics.py", "validate_04_estimates.py",
                                 "--bucket_name", "${dataset_bucket_name}",
                                 "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
                                 "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",

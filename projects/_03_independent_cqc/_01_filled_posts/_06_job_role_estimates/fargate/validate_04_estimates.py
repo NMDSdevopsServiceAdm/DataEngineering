@@ -8,6 +8,9 @@ from polars_utils import utils
 from polars_utils.column_types import CategoricalColumnTypes
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
+from projects._03_independent_cqc._01_filled_posts._06_job_role_estimates.fargate.utils.validation_utils import (
+    interrogate_stepwise,
+)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns, PartitionKeys
 from utils.column_values.ascwds_labelled_vocab import MainJobRoleLabels
 from utils.column_values.categorical_column_values import (
@@ -161,8 +164,8 @@ def index_validation(bucket_name: str, source_path: str, reports_path: str) -> N
             ),
             brief="id_per_locationid_import_date should be unique per locationid and cqc_location_import_date combination",
         )
-        .interrogate()
     )
+    validation = interrogate_stepwise(validation)
     vl.write_reports(validation, bucket_name, f"{reports_path}index_validation/")
 
 
@@ -422,8 +425,8 @@ def other_validation(
             ),
             brief="Check percentage of filled posts for other",
         )
-        .interrogate()
     )
+    validation = interrogate_stepwise(validation)
     vl.write_reports(validation, bucket_name, f"{reports_path}other_validation/")
 
 
