@@ -198,6 +198,28 @@ class TestDedupThenRatioRules:
         )
 
 
+class TestNullCountsForScattyWorkplaces:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_scatty_workplaces_test_cases
+        ],
+    )
+    def test_nulls_whole_history_only_for_scatty_workplaces(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_scatty_workplaces(test_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
 class TestAddWorkplaceMedianEmployeeShare:
     @pytest.mark.parametrize(
         "case",

@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
+- Added a rule to the Employment Status clean job that nulls the counts of workplaces whose employees share swings erratically from their own median, recorded in the filtering rule column.
 
 
 ### Changed

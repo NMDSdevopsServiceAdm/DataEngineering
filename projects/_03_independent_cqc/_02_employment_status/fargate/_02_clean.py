@@ -9,8 +9,8 @@ def main(
     """
     Cleans the merged employment status data.
 
-    Nulls counts for stale workplaces and for orgs/locations with too few
-    permanent/temporary staff (recording why in
+    Nulls counts for stale workplaces, for orgs with too few permanent/temporary
+    staff and for workplaces with erratic employee share (recording why in
     ascwds_emp_stat_filtering_rule), then adds percentage shares.
 
     Args:
@@ -22,6 +22,7 @@ def main(
     lf = cUtils.deduplicate_employment_status_counts(lf)
     lf = cUtils.create_clean_count_columns(lf)
     lf = cUtils.null_counts_for_low_org_ratio(lf)
+    lf = cUtils.null_counts_for_scatty_workplaces(lf)
     lf = cUtils.create_employment_status_pct_columns(lf)
 
     utils.sink_to_parquet(

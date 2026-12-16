@@ -160,6 +160,73 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
+def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Nulls a workplace's _clean counts in every month where it has 4 or more
+    reported months and 40% or more of them are 40 or more percentage points
+    below its median employees share, and updates
+    ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    Months are counted once per workplace, not per job role row. The flagged
+    workplaces are found on a one-row-per-workplace frame and joined back, so the
+    history columns never reach the output.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged workplaces.
+    """
+    minimum_months = 4
+    minimum_low_month_share = 0.4
+    maximum_gap = -0.4
+    scatty = "is_scatty"
+    low_month_share = "low_month_share"
+
+    scatty_workplaces_lf = (
+        add_workplace_median_employee_share(lf)
+        .filter(pl.col(EmpStatus.employees_pct).is_not_null())
+        .select(
+            IndCQC.location_id,
+            IndCQC.ascwds_workplace_import_date,
+            EmpStatus.submission_count,
+            EmpStatus.employees_pct_minus_median,
+        )
+        .unique()
+        .group_by(IndCQC.location_id)
+        .agg(
+            pl.col(EmpStatus.submission_count).first(),
+            (pl.col(EmpStatus.employees_pct_minus_median) <= maximum_gap)
+            .mean()
+            .alias(low_month_share),
+        )
+        .filter(
+            (pl.col(EmpStatus.submission_count) >= minimum_months)
+            & (pl.col(low_month_share) >= minimum_low_month_share)
+        )
+        .select(IndCQC.location_id, pl.lit(True).alias(scatty))
+    )
+
+    lf = lf.join(scatty_workplaces_lf, on=IndCQC.location_id, how="left").with_columns(
+        pl.when(pl.col(scatty).fill_null(False))
+        .then(None)
+        .otherwise(pl.col(column))
+        .alias(column)
+        for column in CLEAN_COUNT_COLUMNS
+    )
+    lf = lf.drop(scatty)
+    return filtering_utils.update_filtering_rule(
+        lf,
+        EmpStatus.filtering_rule,
+        EmpStatus.permanent_count_clean,
+        EmploymentStatusFilteringRule.populated,
+        EmploymentStatusFilteringRule.workplace_level_scatty_employee_share,
+        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
+    )
+
+
 def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds each workplace-month's employees share, and its workplace's
