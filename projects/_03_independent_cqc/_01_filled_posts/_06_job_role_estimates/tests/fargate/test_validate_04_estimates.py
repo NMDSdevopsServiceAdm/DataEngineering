@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from datetime import date
 from unittest.mock import Mock, call, patch
 
@@ -79,9 +80,11 @@ def compare_lf() -> pl.LazyFrame:
     return pl.LazyFrame(rows, COMPARE_SCHEMA, orient="row")
 
 
-def reported_assertion_types(mock_write_reports: Mock) -> set[str]:
+def reported_assertion_types(mock_write_reports: Mock) -> Counter[str]:
     validation = mock_write_reports.call_args[0][0]
-    return {step["assertion_type"] for step in json.loads(validation.get_json_report())}
+    return Counter(
+        step["assertion_type"] for step in json.loads(validation.get_json_report())
+    )
 
 
 class TestMain:
@@ -144,9 +147,10 @@ class TestIndexValidation:
         job.index_validation("bucket", "my/source/", "my/reports/")
 
         mock_write_reports.assert_called_once()
-        assert {"rows_distinct", "col_vals_expr"} <= reported_assertion_types(
-            mock_write_reports
-        )
+        assert reported_assertion_types(mock_write_reports) == {
+            "rows_distinct": 2,
+            "col_vals_expr": 1,
+        }
 
 
 class TestOtherValidation:
@@ -185,17 +189,17 @@ class TestOtherValidation:
         job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
 
         mock_write_reports.assert_called_once()
-        assert {
-            "col_schema_match",
-            "row_count_match",
-            "col_vals_not_null",
-            "col_vals_expr",
-            "col_vals_in_set",
-            "specially",
-            "col_vals_gt",
-            "col_vals_ge",
-            "col_vals_between",
-        } <= reported_assertion_types(mock_write_reports)
+        assert reported_assertion_types(mock_write_reports) == {
+            "col_schema_match": 1,
+            "row_count_match": 1,
+            "col_vals_not_null": 16,
+            "col_vals_in_set": 4,
+            "specially": 6,
+            "col_vals_gt": 1,
+            "col_vals_ge": 7,
+            "col_vals_between": 4,
+            "col_vals_expr": 9,
+        }
 
     @pytest.mark.parametrize(
         "compare_row_count, row_count_passes",

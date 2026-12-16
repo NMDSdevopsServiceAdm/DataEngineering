@@ -119,8 +119,7 @@ def main(
 def index_validation(bucket_name: str, source_path: str, reports_path: str) -> None:
     """Validates the uniqueness and consistency of the dataset's index columns.
 
-    The source is scanned lazily, so each step reads only the columns it needs instead
-    of the table being held in memory, at the cost of a scan per step.
+    The source is scanned lazily, so each step reads only the columns it needs.
 
     Args:
         bucket_name (str): the bucket containing the dataset
@@ -176,9 +175,9 @@ def other_validation(
 ) -> None:
     """Validates the schema, values and consistency of the estimates dataset.
 
-    The source is scanned lazily, so most steps read only the columns they need at the
+    The source is scanned lazily, so most steps read only the columns they need, at the
     cost of a scan per step. `specially` steps collect the whole table, which sets the
-    peak memory. The comparison dataset is only counted.
+    peak memory.
 
     Args:
         bucket_name (str): the bucket containing the datasets

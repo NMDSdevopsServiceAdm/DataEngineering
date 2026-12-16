@@ -280,8 +280,9 @@ def _round_half_away_from_zero(value: pl.Expr, nearest: float) -> pl.Expr:
     ROUND()-ed reference, where a half-to-even value would silently land in
     the wrong band/decimal on a tie.
 
-    The scaled value is first rounded to 9 decimal places so float division
-    noise (e.g. 0.15 / 0.1 = 1.4999999999999998) can't turn a tie into a miss.
+    The scaled value is first rounded to 9 decimal places (far finer than any real
+    input, far coarser than float noise) so float division noise
+    (e.g. 0.15 / 0.1 = 1.4999999999999998) can't turn a tie into a miss.
 
     Normalises an exact-zero result to positive zero: the away-from-zero
     arithmetic can otherwise produce -0.0 for a negative input that rounds

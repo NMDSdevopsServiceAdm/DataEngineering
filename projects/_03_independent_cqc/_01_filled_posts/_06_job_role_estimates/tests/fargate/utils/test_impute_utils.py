@@ -243,8 +243,8 @@ class TestCreateASCWDSJobRoleRollingRatio:
         )
 
     def test_rolling_ratio_stays_between_zero_and_one_when_window_totals_cancel(self):
-        # Float32 rolling sums of these totals leave a tiny negative residue once the window
-        # has moved past the two non-zero months.
+        # Ratios stay within 0 to 1 once the window has moved past the two non-zero months,
+        # where rolling sums of these totals can leave a tiny negative residue.
         ratios = [0.029411765, 0.05882353, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         input_lf = pl.LazyFrame(
             {
