@@ -11,7 +11,7 @@ from projects._03_independent_cqc._01_filled_posts.unittest_data.polars_ind_cqc_
     TestJoinEstimatesToAscwds as Schemas,
 )
 
-roles = [("role_a",), ("role_b",)]
+roles = ["role_a", "role_b"]
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +20,8 @@ def mock_roles(monkeypatch):
         job,
         "create_job_role_lazyframe",
         lambda: pl.LazyFrame(
-            roles, {job.job_role_labels: CatColType.JobRoleCatType}, orient="row"
+            {job.job_role_labels: roles},
+            {job.job_role_labels: CatColType.JobRoleCatType},
         ),
     )
 
@@ -66,7 +67,8 @@ class TestJoinEstimatesToAscwds:
 class TestCreateJobRoleLazyFrame:
     def test_create_job_role_lazyframe_schema_rowcount_and_order(self):
         expected_lf = pl.LazyFrame(
-            roles, {job.job_role_labels: CatColType.JobRoleCatType}, orient="row"
+            {job.job_role_labels: roles},
+            {job.job_role_labels: CatColType.JobRoleCatType},
         )
         returned_lf = job.create_job_role_lazyframe()
 

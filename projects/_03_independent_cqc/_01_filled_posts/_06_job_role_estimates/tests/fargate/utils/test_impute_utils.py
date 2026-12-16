@@ -242,9 +242,9 @@ class TestCreateASCWDSJobRoleRollingRatio:
             rel_tol=0.0001,
         )
 
-    def test_rolling_ratio_is_never_negative_when_window_totals_cancel_to_zero(self):
-        # Float32 rolling sums of these totals leave a tiny negative residue once the window
-        # has moved past the two non-zero months.
+    def test_rolling_ratio_stays_between_zero_and_one_when_window_totals_cancel(self):
+        # Ratios stay within 0 to 1 once the window has moved past the two non-zero months,
+        # where rolling sums of these totals can leave a tiny negative residue.
         ratios = [0.029411765, 0.05882353, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         input_lf = pl.LazyFrame(
             {
@@ -272,7 +272,7 @@ class TestCreateASCWDSJobRoleRollingRatio:
         )
 
         returned_ratios = returned_lf.collect()[IndCQC.ascwds_job_role_rolling_ratio]
-        assert returned_ratios.min() >= 0
+        assert returned_ratios.drop_nulls().is_between(0, 1).all()
 
 
 class TestEstimateFilledPostsSizeGroupExpression:

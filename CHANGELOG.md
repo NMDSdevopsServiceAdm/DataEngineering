@@ -67,6 +67,7 @@ All notable changes to this project will be documented in this file.
 - Removed the location-level permanent and temporary ratio rule from the Employment Status clean job; the organisation-level rule now needs 10 or more staff.
 
 ### Improved
+- Job role estimate validations now scan data lazily instead of loading the whole table.
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
@@ -74,6 +75,7 @@ All notable changes to this project will be documented in this file.
 - Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
+- Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 - Fixed the Flatten CQC Ratings good or outstanding flag so null-rated rows no longer set a location's flag to 0.
 - Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates.
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
