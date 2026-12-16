@@ -1,8 +1,8 @@
 {
-  "Comment": "THROWAWAY, manually started. Runs the validate estimates memory diagnostics per validation step (isolated, then cumulative), ticket 2570. Delete after the investigation.",
-  "StartAt": "Isolated",
+  "Comment": "THROWAWAY, manually started. Runs the validate estimates memory diagnostics per validation step (cumulative and all-at-once, both with collect_tbl_checked=False), ticket 2570. Delete after the investigation.",
+  "StartAt": "CumulativeNoTbl",
   "States": {
-    "Isolated": {
+    "CumulativeNoTbl": {
       "Type": "Task",
       "Resource": "arn:aws:states:::ecs:runTask.sync",
       "Parameters": {
@@ -23,23 +23,23 @@
               "Environment": [
                 { "Name": "POLARS_VERBOSE", "Value": "1" },
                 { "Name": "PYTHONUNBUFFERED", "Value": "1" },
-                { "Name": "MODE", "Value": "isolated" }
+                { "Name": "MODE", "Value": "cumulative_no_tbl" }
               ],
               "Command": [
                 "validate_04_estimates_prototype.py",
                 "--bucket_name", "${dataset_bucket_name}",
                 "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
                 "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
-                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/Isolated/"
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/CumulativeNoTbl/"
               ]
             }
           ]
         }
       },
-      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_A", "Next": "Cumulative" }],
-      "Next": "Cumulative"
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error_A", "Next": "AllAtOnceNoTbl" }],
+      "Next": "AllAtOnceNoTbl"
     },
-    "Cumulative": {
+    "AllAtOnceNoTbl": {
       "Type": "Task",
       "Resource": "arn:aws:states:::ecs:runTask.sync",
       "Parameters": {
@@ -60,14 +60,14 @@
               "Environment": [
                 { "Name": "POLARS_VERBOSE", "Value": "1" },
                 { "Name": "PYTHONUNBUFFERED", "Value": "1" },
-                { "Name": "MODE", "Value": "cumulative" }
+                { "Name": "MODE", "Value": "all_at_once_no_tbl" }
               ],
               "Command": [
                 "validate_04_estimates_prototype.py",
                 "--bucket_name", "${dataset_bucket_name}",
                 "--source_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_04_estimate/",
                 "--compare_path", "domain=03_ind_cqc/dataset=01_filled_posts_06_job_roles_03_impute/",
-                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/Cumulative/"
+                "--reports_path", "domain=03_ind_cqc/dataset=diagnostics_validation/AllAtOnceNoTbl/"
               ]
             }
           ]

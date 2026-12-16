@@ -6,6 +6,8 @@ Interrogates each pointblank validation step on its own, recording time and memo
 MODE=isolated: each step's result is dropped (and garbage collected) before the next.
 MODE=cumulative: every step's result is kept alive, as in one all-at-once interrogation,
 so the last checkpoint before an OOM kill shows which step tipped it over.
+MODE=all_at_once: the real single interrogation, timed per validation.
+A "_no_tbl" suffix passes collect_tbl_checked=False to interrogate.
 """
 
 import copy
@@ -32,7 +34,8 @@ class StepRecorder:
 
     def __init__(self, diagnostics: RunDiagnostics, mode: str) -> None:
         self.diagnostics = diagnostics
-        self.mode = mode
+        self.mode = mode.removesuffix("_no_tbl")
+        self.collect_tbl_checked = not mode.endswith("_no_tbl")
         self.validation_name = ""
         self.rows: list[dict] = []
         self.held: list = []
@@ -47,6 +50,10 @@ class StepRecorder:
 
     def interrogate(self, validate, *args, **kwargs):
         original_interrogate = self.original_interrogate
+        if not self.collect_tbl_checked:
+            kwargs["collect_tbl_checked"] = False
+        if self.mode == "all_at_once":
+            return self.interrogate_all_at_once(validate, *args, **kwargs)
         for number, step in enumerate(list(validate.validation_info), start=1):
             single_step = copy.copy(validate)
             single_step.validation_info = [copy.copy(step)]
@@ -77,12 +84,35 @@ class StepRecorder:
                 gc.collect()
         return validate
 
+    def interrogate_all_at_once(self, validate, *args, **kwargs):
+        label = f"{self.validation_name}_all_steps"
+        self.diagnostics.checkpoint(f"before_{label}")
+        rss_before = self._process.memory_info().rss
+        self._peak = rss_before
+        started = time.monotonic()
+        result = self.original_interrogate(validate, *args, **kwargs)
+        seconds = time.monotonic() - started
+        rss_after = self._process.memory_info().rss
+        row = {
+            "step": label,
+            "brief": f"{len(validate.validation_info)} steps in one interrogate",
+            "seconds": round(seconds, 1),
+            "rss_before_gib": round(rss_before / GIB, 1),
+            "peak_gib": round(max(self._peak, rss_after) / GIB, 1),
+            "rss_after_gib": round(rss_after / GIB, 1),
+        }
+        self.rows.append(row)
+        print(json.dumps(row), flush=True)
+        self.diagnostics.checkpoint(f"after_{label}")
+        return result
+
     def install(self) -> None:
         self.original_interrogate = pb.Validate.interrogate
         pb.Validate.interrogate = lambda validate, *a, **k: self.interrogate(
             validate, *a, **k
         )
-        v.vl.write_reports = lambda *args, **kwargs: None
+        if self.mode != "all_at_once":
+            v.vl.write_reports = lambda *args, **kwargs: None
 
     def save_summary(self) -> None:
         body = json.dumps(self.rows, indent=1).encode("utf-8")
