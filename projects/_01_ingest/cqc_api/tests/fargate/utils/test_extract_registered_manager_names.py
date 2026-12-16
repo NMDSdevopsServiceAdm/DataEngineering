@@ -12,10 +12,6 @@ from projects._01_ingest.unittest_data.polars_ingest_test_file_schema import (
     ExtractRegisteredManagerNamesSchema as Schemas,
 )
 
-from utils.column_names.cleaned_data_files.cqc_location_cleaned import (
-    CqcLocationCleanedColumns as CQCLClean,
-)
-
 PATCH_PATH = (
     "projects._01_ingest.cqc_api.fargate.utils.extract_registered_manager_names"
 )
@@ -246,9 +242,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
         )
 
         # WHEN
-        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf).sort(
-            CQCLClean.location_id, CQCLClean.import_date
-        )
+        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf)
 
         # THEN
         #   The returned dataframe should have a new column with a list of one unique full names per location and import date
@@ -257,8 +251,8 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
+        self.assertCountEqual(
             [
                 ["Name Surname_1"],
                 ["Name Surname_2"],
@@ -279,9 +273,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
         )
 
         # WHEN
-        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf).sort(
-            CQCLClean.location_id, CQCLClean.import_date
-        )
+        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf)
 
         # THEN
         #   The returned dataframe should have a new column with a list of one unique full names per location and import date
@@ -290,8 +282,8 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
+        self.assertCountEqual(
             [
                 ["Name Surname_1"],
                 ["Name Surname_1"],
@@ -314,9 +306,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
         )
 
         # WHEN
-        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf).sort(
-            CQCLClean.location_id, CQCLClean.import_date
-        )
+        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf)
 
         # THEN
         #   The returned dataframe should have a new column with a list of multiple unique full names per location and import date
@@ -325,8 +315,8 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
+        self.assertCountEqual(
             [
                 ["Name Surname_1"],
                 ["Name Surname_1", "Name Surname_2"],
@@ -347,9 +337,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
         )
 
         # WHEN
-        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf).sort(
-            CQCLClean.location_id, CQCLClean.import_date
-        )
+        returned_lf = job.add_registered_manager_names(input_lf, contact_names_lf)
 
         # THEN
         #   The returned dataframe should have a new column with a list of multiple unique full names per location and import date
@@ -358,8 +346,8 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
+        self.assertCountEqual(
             [["Name Surname"], None, None, None],
             returned_lf.collect()["registered_manager_names"].to_list(),
         )
