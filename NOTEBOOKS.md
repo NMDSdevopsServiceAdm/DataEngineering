@@ -4,22 +4,18 @@
 1. Go to [Amazon SageMaker AI - Notebooks](https://eu-west-2.console.aws.amazon.com/sagemaker/home?region=eu-west-2#/notebooks-and-git-repos)
 2. Start the notebook you require (or `Create notebook instance`)
 3. The Notebook should automatically open in a new window
-4. Stop the cluster when finished
+4. Stopping the instance when finished is good practice; it also stops itself after an hour idle
 
 ## Cost awareness
 - Amazon SageMaker pricing is based on pay-as-you-go costs for resources, metadata storage, and API requests
-- Always stop the notebook after use
+- Stop the notebook after use (it auto-stops after an hour idle)
 
-## Notebook templates
-Templates for common ad-hoc tasks (compare outputs, compare before/after a filter, score rolling-average durations) are in `notebooks/sagemaker/`; see `.claude/skills/sagemaker/SKILL.md`. `sagemaker_setup.ipynb` clones or updates the repo on the instance and copies the latest templates to `~/SageMaker/templates/`; run it at the start of each piece of work.
+## Notebooks
+Notebooks are ad-hoc and are not committed to this repo; they live on the instance. Claude writes new ones locally to the gitignored `notebooks/<ticket>/` and you upload them; see `.claude/skills/sagemaker/SKILL.md`. To repeat earlier work, download the existing notebook from SageMaker into that folder and ask Claude to personalise it.
 
-To compare rolling average variants for a categorical (employment status, gender and so on), use the experiment folder on the instance (`~/SageMaker/Categorical/rolling_average/`, README there; not in this repo). Unlike the templates it imports this repo, so run `sagemaker_setup.ipynb` first.
+Shared notebooks worth reusing are in `~/SageMaker/shared/` on the instance.
 
-First time only, put the templates on the instance from a JupyterLab terminal (File → New → Terminal):
-```bash
-cd ~/SageMaker && git clone --depth 1 --branch main https://github.com/NMDSdevopsServiceAdm/DataEngineering.git && mkdir -p templates && cp DataEngineering/notebooks/sagemaker/*.ipynb templates/
-```
-Use `--branch <ticket-branch>` for a branch that hasn't merged yet.
+To compare rolling average variants for a categorical (employment status, gender and so on), use the experiment folder on the instance (`~/SageMaker/Categorical/rolling_average/`, README there; not in this repo).
 
 
 # Jupyter Notebooks on Amazon Web Services Elastic MapReduce (EMR)
