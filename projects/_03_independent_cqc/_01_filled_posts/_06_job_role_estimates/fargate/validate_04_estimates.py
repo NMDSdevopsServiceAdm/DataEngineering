@@ -8,9 +8,6 @@ from polars_utils import utils
 from polars_utils.column_types import CategoricalColumnTypes
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
-from projects._03_independent_cqc._01_filled_posts._06_job_role_estimates.fargate.utils.validation_utils import (
-    interrogate_stepwise,
-)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns, PartitionKeys
 from utils.column_values.ascwds_labelled_vocab import MainJobRoleLabels
 from utils.column_values.categorical_column_values import (
@@ -52,11 +49,6 @@ OTHER_VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.difference_between_estimate_filled_posts_and_summed_job_roles,
     IndCqcColumns.main_job_group_labelled,
     PartitionKeys.year,
-]
-
-IND_CQC_IMPUTE_COLS_TO_IMPORT = [
-    IndCqcColumns.location_id,
-    IndCqcColumns.cqc_location_import_date,
 ]
 
 EXPECTED_SCHEMA = pb.Schema(
@@ -125,14 +117,24 @@ def main(
 
 
 def index_validation(bucket_name: str, source_path: str, reports_path: str) -> None:
-    source_df = utils.read_parquet(
+    """Validates the uniqueness and consistency of the dataset's index columns.
+
+    The source is scanned lazily so each step reads only the columns it needs, instead
+    of holding the whole table in memory.
+
+    Args:
+        bucket_name (str): the bucket containing the dataset
+        source_path (str): the path to the dataset to validate
+        reports_path (str): the output path to write reports to
+    """
+    source_lf = utils.scan_parquet(
         source=f"s3://{bucket_name}/{source_path}",
         selected_columns=INDEX_VALIDATION_COLS_TO_IMPORT,
     )
 
     validation = (
         pb.Validate(
-            data=source_df,
+            data=source_lf,
             label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,
@@ -164,29 +166,40 @@ def index_validation(bucket_name: str, source_path: str, reports_path: str) -> N
             ),
             brief="id_per_locationid_import_date should be unique per locationid and cqc_location_import_date combination",
         )
+        .interrogate()
     )
-    validation = interrogate_stepwise(validation)
     vl.write_reports(validation, bucket_name, f"{reports_path}index_validation/")
 
 
 def other_validation(
     bucket_name: str, source_path: str, compare_path: str, reports_path: str
 ) -> None:
-    source_df = utils.read_parquet(
+    """Validates the schema, values and consistency of the estimates dataset.
+
+    The source is scanned lazily so each step reads only the columns it needs, instead
+    of holding the whole table in memory. The comparison dataset is only counted.
+
+    Args:
+        bucket_name (str): the bucket containing the datasets
+        source_path (str): the path to the dataset to validate
+        compare_path (str): the path to the dataset whose row count the source must match
+        reports_path (str): the output path to write reports to
+    """
+    source_lf = utils.scan_parquet(
         source=f"s3://{bucket_name}/{source_path}",
         selected_columns=OTHER_VALIDATION_COLS_TO_IMPORT,
     )
 
-    compare_df = utils.read_parquet(
-        source=f"s3://{bucket_name}/{compare_path}",
-        selected_columns=IND_CQC_IMPUTE_COLS_TO_IMPORT,
+    expected_row_count = (
+        utils.scan_parquet(source=f"s3://{bucket_name}/{compare_path}")
+        .select(pl.len())
+        .collect()
+        .item()
     )
-
-    expected_row_count = compare_df.height
 
     validation = (
         pb.Validate(
-            data=source_df,
+            data=source_lf,
             label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,
@@ -425,8 +438,8 @@ def other_validation(
             ),
             brief="Check percentage of filled posts for other",
         )
+        .interrogate()
     )
-    validation = interrogate_stepwise(validation)
     vl.write_reports(validation, bucket_name, f"{reports_path}other_validation/")
 
 
