@@ -75,7 +75,7 @@ jobs:
     docker:
       # cimg over the lint jobs' uv image: this job needs git, which that
       # image lacks, and only needs boto3 so the fuller env buys nothing.
-      - image: cimg/python:3.15
+      - image: cimg/python:3.15.2
     resource_class: small
     environment:
       AWS_REGION: eu-west-2
