@@ -75,185 +75,83 @@ class TestPercentageShareHorizontal:
         )
 
 
-class TestNullColumnsByGroupShare:
-    @pytest.mark.parametrize(
-        "case",
-        [c.as_pytest_param() for c in Data.null_columns_by_group_share_test_cases],
-    )
-    def test_minimum_share_nulls_only_groups_at_or_below_it(self, case):
-        schema_overrides = {
-            **{column: pl.Int64 for column in ["a", "b", "c"]},
-            **{column: pl.String for column in ["grp", "period"]},
-        }
-        input_lf = pl.LazyFrame(case.input_data, schema_overrides=schema_overrides)
-        expected_lf = pl.LazyFrame(
-            case.expected_data, schema_overrides=schema_overrides
+class TestGroupTotalAndRatioExprs:
+    def build_lf(self, data: dict) -> pl.LazyFrame:
+        total, share = job.group_total_and_ratio_exprs(
+            pl.col("a"), pl.col("a") + pl.col("c"), ["grp"]
+        )
+        return pl.LazyFrame(data).select(
+            "grp", share.alias("share"), total.alias("total")
         )
 
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=case.partition_by_columns,
-            total_columns=["a", "b", "c"],
-            share_columns=["a", "b"],
-            columns_to_null=["a", "b", "c"],
-            minimum_share=0.05,
-        )
+    def test_sums_across_all_rows_in_the_group(self):
+        returned_lf = self.build_lf({"grp": ["g", "g"], "a": [1, 3], "c": [4, 2]})
 
         pl_testing.assert_frame_equal(
             returned_lf,
-            expected_lf,
-            check_row_order=False,
-            check_column_order=False,
+            pl.LazyFrame({"grp": ["g", "g"], "share": [0.4, 0.4], "total": [10, 10]}),
+            check_dtypes=False,
         )
 
-    @pytest.mark.parametrize(
-        "other_count, expect_nulled",
-        [
-            pytest.param(9, False, id="keeps_group_with_total_below_minimum"),
-            pytest.param(10, True, id="nulls_group_with_total_at_minimum"),
-        ],
-    )
-    def test_only_nulls_groups_with_total_at_or_above_minimum_total(
-        self, other_count, expect_nulled
-    ):
-        input_lf = pl.LazyFrame({"grp": ["g"], "a": [0], "c": [other_count]})
-        expected_c = None if expect_nulled else other_count
-
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=["grp"],
-            total_columns=["a", "c"],
-            share_columns=["a"],
-            columns_to_null=["c"],
-            minimum_share=0.05,
-            minimum_total=10,
+    def test_groups_by_every_partition_column(self):
+        total, share = job.group_total_and_ratio_exprs(
+            pl.col("a"), pl.col("a") + pl.col("c"), ["grp", "period"]
         )
+        input_lf = pl.LazyFrame(
+            {"grp": ["g", "g"], "period": ["p1", "p2"], "a": [1, 3], "c": [3, 1]}
+        )
+
+        returned_lf = input_lf.select(share.alias("share"), total.alias("total"))
 
         pl_testing.assert_frame_equal(
             returned_lf,
-            pl.LazyFrame({"grp": ["g"], "a": [0], "c": [expected_c]}),
+            pl.LazyFrame({"share": [0.25, 0.75], "total": [4, 4]}),
             check_dtypes=False,
         )
 
-    @pytest.mark.parametrize(
-        "a, c, expect_nulled",
-        [
-            pytest.param(4, 6, False, id="keeps_group_with_share_below_threshold"),
-            pytest.param(5, 5, True, id="nulls_group_with_share_at_threshold"),
-        ],
-    )
-    def test_maximum_share_nulls_only_groups_at_or_above_it(self, a, c, expect_nulled):
-        input_lf = pl.LazyFrame({"grp": ["g"], "a": [a], "c": [c]})
+    def test_null_row_drops_out_of_group_sums(self):
+        returned_lf = self.build_lf({"grp": ["g", "g"], "a": [1, None], "c": [3, None]})
 
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=["grp"],
-            total_columns=["a", "c"],
-            share_columns=["a"],
-            columns_to_null=["c"],
-            maximum_share=0.5,
-        )
-
-        expected_c = None if expect_nulled else c
         pl_testing.assert_frame_equal(
             returned_lf,
-            pl.LazyFrame({"grp": ["g"], "a": [a], "c": [expected_c]}),
+            pl.LazyFrame({"grp": ["g", "g"], "share": [0.25, 0.25], "total": [4, 4]}),
             check_dtypes=False,
         )
 
-    def test_excluded_rows_leave_group_sums_and_are_never_nulled(self):
-        input_lf = pl.LazyFrame(
-            {
-                "grp": ["g", "g"],
-                "skip": [True, False],
-                "a": [0, 8],
-                "c": [30, 2],
-            }
-        )
-
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=["grp"],
-            total_columns=["a", "c"],
-            share_columns=["a"],
-            columns_to_null=["c"],
-            maximum_share=0.5,
-            exclude_rows=pl.col("skip"),
-        )
-
-        # Included rows share is 8 / 10, so only the non-excluded row is nulled.
-        pl_testing.assert_frame_equal(
-            returned_lf.select("c"),
-            pl.LazyFrame({"c": [30, None]}),
-        )
-
-    def test_null_exclude_rows_value_counts_as_not_excluded(self):
-        input_lf = pl.LazyFrame(
-            {"grp": ["g"], "skip": [None], "a": [10], "c": [0]},
-            schema_overrides={"skip": pl.Boolean},
-        )
-
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=["grp"],
-            total_columns=["a", "c"],
-            share_columns=["a"],
-            columns_to_null=["c"],
-            maximum_share=0.5,
-            exclude_rows=pl.col("skip"),
-        )
+    def test_does_not_pool_null_partition_keys_into_one_group(self):
+        returned_lf = self.build_lf(
+            {"grp": [None, None], "a": [1, 1], "c": [1, 1]}
+        ).with_columns(pl.col("grp").cast(pl.String))
 
         pl_testing.assert_frame_equal(
-            returned_lf.select("c"),
-            pl.LazyFrame({"c": [None]}),
-            check_dtypes=False,
+            returned_lf,
+            pl.LazyFrame(
+                {"grp": [None, None], "share": [None, None], "total": [None, None]},
+                schema_overrides={
+                    "grp": pl.String,
+                    "share": pl.Float64,
+                    "total": pl.Int64,
+                },
+            ),
         )
 
-    def test_both_share_bounds_null_groups_at_or_beyond_either(self):
-        input_lf = pl.LazyFrame(
-            {
-                "grp": ["low", "mid", "high"],
-                "a": [1, 5, 9],
-                "c": [9, 5, 1],
-            }
-        )
 
-        returned_lf = job.null_columns_by_group_share(
-            input_lf,
-            partition_by_columns=["grp"],
-            total_columns=["a", "c"],
-            share_columns=["a"],
-            columns_to_null=["c"],
-            minimum_share=0.1,
-            maximum_share=0.9,
-        )
+class TestNullColumnsWhere:
+    def test_nulls_columns_only_where_flag_is_true(self):
+        input_lf = pl.LazyFrame({"x": [1, 2], "y": [3, 4], "keep": [5, 6]})
+
+        returned_lf = job.null_columns_where(input_lf, pl.col("x") == 1, ["x", "y"])
 
         pl_testing.assert_frame_equal(
-            returned_lf.select("c"),
-            pl.LazyFrame({"c": [None, 5, None]}),
+            returned_lf,
+            pl.LazyFrame({"x": [None, 2], "y": [None, 4], "keep": [5, 6]}),
         )
 
-    def test_raises_when_no_share_bound_is_given(self):
-        input_lf = pl.LazyFrame({"grp": ["g"], "a": [1]})
+    def test_null_flag_counts_as_false(self):
+        input_lf = pl.LazyFrame(
+            {"x": [1], "flag": [None]}, schema_overrides={"flag": pl.Boolean}
+        )
 
-        with pytest.raises(ValueError, match="minimum_share, maximum_share or both"):
-            job.null_columns_by_group_share(
-                input_lf,
-                partition_by_columns=["grp"],
-                total_columns=["a"],
-                share_columns=["a"],
-                columns_to_null=["a"],
-            )
+        returned_lf = job.null_columns_where(input_lf, pl.col("flag"), ["x"])
 
-    def test_raises_when_share_columns_are_not_a_subset_of_total_columns(self):
-        input_lf = pl.LazyFrame({"grp": ["g"], "a": [1], "b": [1]})
-
-        with pytest.raises(ValueError, match="subset"):
-            job.null_columns_by_group_share(
-                input_lf,
-                partition_by_columns=["grp"],
-                total_columns=["a"],
-                share_columns=["a", "b"],
-                columns_to_null=["a"],
-                minimum_share=0.05,
-            )
+        pl_testing.assert_frame_equal(returned_lf, input_lf)

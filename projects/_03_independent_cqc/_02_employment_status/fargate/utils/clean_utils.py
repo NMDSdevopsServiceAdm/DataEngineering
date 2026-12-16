@@ -1,3 +1,6 @@
+import operator
+from functools import reduce
+
 import polars as pl
 
 import projects._03_independent_cqc.utils.cleaning_utils as cleaningUtils
@@ -27,6 +30,9 @@ RAW_COUNT_COLUMNS = [
     EmpStatus.other_count,
 ]
 CLEAN_COUNT_COLUMNS = list(DEDUP_TO_CLEAN_COUNT_COLUMNS.values())
+RAW_COUNTS_TOTAL_EXPR = reduce(operator.add, map(pl.col, RAW_COUNT_COLUMNS))
+ORG_MONTH_COLUMNS = [IndCQC.organisation_id, IndCQC.ascwds_workplace_import_date]
+MINIMUM_ORG_STAFF = 10
 
 
 def deduplicate_employment_status_counts(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -119,6 +125,33 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
+def null_org_counts_and_update_rule(
+    lf: pl.LazyFrame, flagged: pl.Expr, rule: str
+) -> pl.LazyFrame:
+    """
+    Nulls the _clean counts where `flagged` and sets
+    ascwds_emp_stat_filtering_rule to `rule` where still 'populated'.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+        flagged (pl.Expr): Boolean expression, true for rows to null.
+        rule (str): EmploymentStatusFilteringRule value to record.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated.
+    """
+    lf = cleaningUtils.null_columns_where(lf, flagged, CLEAN_COUNT_COLUMNS)
+    return filtering_utils.update_filtering_rule(
+        lf,
+        EmpStatus.filtering_rule,
+        EmpStatus.permanent_count_clean,
+        EmploymentStatusFilteringRule.populated,
+        rule,
+        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
+    )
+
+
 def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Nulls an org's _clean counts where its staff total is 10 or more and
@@ -139,27 +172,16 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
             flagged orgs.
     """
     minimum_org_ratio = 0.05
-    minimum_org_staff = 10
 
-    lf = cleaningUtils.null_columns_by_group_share(
-        lf,
-        partition_by_columns=[
-            IndCQC.organisation_id,
-            IndCQC.ascwds_workplace_import_date,
-        ],
-        total_columns=RAW_COUNT_COLUMNS,
-        share_columns=[EmpStatus.permanent_count, EmpStatus.temporary_count],
-        columns_to_null=CLEAN_COUNT_COLUMNS,
-        minimum_share=minimum_org_ratio,
-        minimum_total=minimum_org_staff,
+    org_staff, org_ratio = cleaningUtils.group_total_and_ratio_exprs(
+        pl.col(EmpStatus.permanent_count) + pl.col(EmpStatus.temporary_count),
+        RAW_COUNTS_TOTAL_EXPR,
+        ORG_MONTH_COLUMNS,
     )
-    return filtering_utils.update_filtering_rule(
+    return null_org_counts_and_update_rule(
         lf,
-        EmpStatus.filtering_rule,
-        EmpStatus.permanent_count_clean,
-        EmploymentStatusFilteringRule.populated,
+        (org_staff >= MINIMUM_ORG_STAFF) & (org_ratio <= minimum_org_ratio),
         EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
-        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
     )
 
 
@@ -189,29 +211,23 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
             flagged orgs.
     """
     other_share_cutoff = 0.5
-    minimum_org_staff = 10
-    shared_lives = Services.shared_lives
 
-    lf = cleaningUtils.null_columns_by_group_share(
-        lf,
-        partition_by_columns=[
-            IndCQC.organisation_id,
-            IndCQC.ascwds_workplace_import_date,
-        ],
-        total_columns=RAW_COUNT_COLUMNS,
-        share_columns=[EmpStatus.other_count],
-        columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=other_share_cutoff,
-        minimum_total=minimum_org_staff,
-        exclude_rows=pl.col(IndCQC.services_offered).list.contains(shared_lives),
+    is_shared_lives = (
+        pl.col(IndCQC.services_offered)
+        .list.contains(Services.shared_lives)
+        .fill_null(False)
     )
-    return filtering_utils.update_filtering_rule(
+    org_staff, other_share = cleaningUtils.group_total_and_ratio_exprs(
+        pl.when(~is_shared_lives).then(pl.col(EmpStatus.other_count)),
+        pl.when(~is_shared_lives).then(RAW_COUNTS_TOTAL_EXPR),
+        ORG_MONTH_COLUMNS,
+    )
+    return null_org_counts_and_update_rule(
         lf,
-        EmpStatus.filtering_rule,
-        EmpStatus.permanent_count_clean,
-        EmploymentStatusFilteringRule.populated,
+        (org_staff >= MINIMUM_ORG_STAFF)
+        & (other_share >= other_share_cutoff)
+        & ~is_shared_lives,
         EmploymentStatusFilteringRule.org_level_high_other_share,
-        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
     )
 
 
