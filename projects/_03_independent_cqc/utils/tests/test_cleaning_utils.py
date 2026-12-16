@@ -80,7 +80,7 @@ class TestNullColumnsByGroupShare:
         "case",
         [c.as_pytest_param() for c in Data.null_columns_by_group_share_test_cases],
     )
-    def test_nulls_columns_only_for_groups_with_low_share(self, case):
+    def test_minimum_share_nulls_only_groups_at_or_below_it(self, case):
         schema_overrides = {
             **{column: pl.Int64 for column in ["a", "b", "c"]},
             **{column: pl.String for column in ["grp", "period"]},

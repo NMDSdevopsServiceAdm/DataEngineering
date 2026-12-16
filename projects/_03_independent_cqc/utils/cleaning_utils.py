@@ -282,13 +282,15 @@ def null_columns_by_group_share(
     group_total_over = row_total.sum().over(partition_by_columns)
     group_share = row_share_total.sum().over(partition_by_columns) / group_total_over
 
-    flagged = pl.all_horizontal([pl.col(c).is_not_null() for c in partition_by_columns])
+    partition_is_not_null = pl.all_horizontal(
+        [pl.col(c).is_not_null() for c in partition_by_columns]
+    )
     share_out_of_range = []
     if minimum_share is not None:
         share_out_of_range.append(group_share <= minimum_share)
     if maximum_share is not None:
         share_out_of_range.append(group_share >= maximum_share)
-    flagged = flagged & pl.any_horizontal(share_out_of_range)
+    flagged = partition_is_not_null & pl.any_horizontal(share_out_of_range)
     if minimum_total is not None:
         flagged = flagged & (group_total_over >= minimum_total)
     if exclude_rows is not None:
