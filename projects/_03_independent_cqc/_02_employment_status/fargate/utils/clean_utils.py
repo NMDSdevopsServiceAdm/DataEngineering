@@ -162,14 +162,13 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
 
 def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Nulls a workplace's _clean counts in every month where it has 4 or more
-    reported months and 40% or more of them are 40 or more percentage points
-    below its median employees share, and updates
-    ascwds_emp_stat_filtering_rule where still 'populated'.
+    Nulls all _clean counts for workplaces with erratic employee share, and
+    updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    Months are counted once per workplace, not per job role row. The flagged
-    workplaces are found on a one-row-per-workplace frame and joined back, so the
-    history columns never reach the output.
+    A workplace is flagged with 4 or more reported months where 40% or more are
+    40 or more percentage points below its median employees share. Months count
+    once per workplace, not per job role row. Flagged workplaces are found on a
+    one-row-per-workplace frame and joined back.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts and
