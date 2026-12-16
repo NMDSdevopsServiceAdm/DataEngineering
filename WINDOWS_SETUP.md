@@ -90,7 +90,7 @@ C:\Users\_your_name_\AppData\Local\Programs\Git\cmd
 
 1. Download uv: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 
-2. Set up the environment: `uv sync`
+2. Set up the environment: `uv sync` (this also downloads Python 3.15; no separate Python install is needed)
 
 ### Create virtual environment and install dependencies
 <i>Note: For further info on installing uv, see: https://docs.astral.sh/uv/getting-started/installation/</i>
@@ -98,7 +98,7 @@ C:\Users\_your_name_\AppData\Local\Programs\Git\cmd
 
 2. Download uv: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 
-3. Set up the environment: `uv sync`
+3. Set up the environment: `uv sync` (this also downloads Python 3.15; no separate Python install is needed)
 
 4. Close Powershell.
 

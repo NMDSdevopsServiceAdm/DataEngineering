@@ -3,9 +3,10 @@
 ## Prerequisites
 | Tool | Windows | Mac/Linux |
 |------|---------|-----------|
-| Python 3.15.2 | https://www.python.org/downloads/ | https://www.python.org/downloads/ |
 | Git | https://github.com/git-guides/install-git | https://github.com/git-guides/install-git |
 | uv | https://docs.astral.sh/uv/getting-started/installation/ | https://docs.astral.sh/uv/getting-started/installation/ |
+
+<i>Note: you do not need to install Python separately. `uv sync` downloads Python 3.15 and builds `.venv` with it.</i>
 
 ## Project setup (Mac/Linux)
 This is currently untested as we have no Mac/Linux users on the team.
