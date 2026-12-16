@@ -213,3 +213,67 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
         EmploymentStatusFilteringRule.org_level_high_other_share,
         categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
     )
+
+
+def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Adds each workplace-month's employees share, and its workplace's
+    submission count, median share and the share minus that median.
+
+    Share is (permanent + temporary) / all five _clean counts, summed across
+    job roles, so the median takes one value per month. Months with null or all-zero
+    _clean counts aren't reported and get null in all four new columns.
+
+    Shares are built on a one-row-per-workplace-month frame and joined back,
+    which peaked lower on memory than `.over()` on the wide frame.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts, one row per
+            workplace-month and job role.
+
+    Returns:
+        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
+            ascwds_emp_stat_submission_count, _median and _minus_median (negative
+            below the median) added.
+    """
+    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
+    employees = "employees"
+    total = "total"
+
+    employees_pct_lf = (
+        lf.filter(pl.col(EmpStatus.permanent_count_clean).is_not_null())
+        .group_by(workplace_month_keys)
+        .agg(
+            (
+                pl.col(EmpStatus.permanent_count_clean)
+                + pl.col(EmpStatus.temporary_count_clean)
+            )
+            .sum()
+            .alias(employees),
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(total),
+        )
+        .filter(pl.col(total) > 0)
+        .select(
+            *workplace_month_keys,
+            (pl.col(employees).cast(pl.Float32) / pl.col(total).cast(pl.Float32)).alias(
+                EmpStatus.employees_pct
+            ),
+        )
+        .with_columns(
+            pl.col(EmpStatus.employees_pct)
+            .count()
+            .over(IndCQC.location_id)
+            .alias(EmpStatus.submission_count),
+            pl.col(EmpStatus.employees_pct)
+            .median()
+            .over(IndCQC.location_id)
+            .alias(EmpStatus.employees_pct_median),
+        )
+        .with_columns(
+            (
+                pl.col(EmpStatus.employees_pct) - pl.col(EmpStatus.employees_pct_median)
+            ).alias(EmpStatus.employees_pct_minus_median)
+        )
+    )
+
+    return lf.join(employees_pct_lf, on=workplace_month_keys, how="left")
