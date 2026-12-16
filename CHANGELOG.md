@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 
 ### Changed
+- Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
 
 
 ### Improved
