@@ -224,28 +224,6 @@ def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
-    """
-    Adds each workplace-month's employees share, and its workplace's
-    submission count, median share and the share minus that median.
-
-    Months with null or all-zero _clean counts aren't reported and get null in all
-    four new columns. See calculate_workplace_month_employee_share.
-
-    Args:
-        lf (pl.LazyFrame): dataset with the _clean counts, one row per
-            workplace-month and job role.
-
-    Returns:
-        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
-            ascwds_emp_stat_submission_count, _median and _minus_median (negative
-            below the median) added.
-    """
-    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
-    employees_pct_lf = calculate_workplace_month_employee_share(lf)
-    return lf.join(employees_pct_lf, on=workplace_month_keys, how="left")
-
-
 def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Calculates each reported workplace-month's employees share, and its workplace's
