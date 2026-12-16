@@ -50,7 +50,6 @@ COPY projects/_03_independent_cqc/_01_filled_posts/_06_job_role_estimates/fargat
 COPY projects/_03_independent_cqc/_01_filled_posts/_06_job_role_estimates/fargate/validate_04_estimates.py /app/validate_04_estimates.py
 COPY projects/_03_independent_cqc/_01_filled_posts/_06_job_role_estimates/fargate/validate_04_estimates_prototype.py /app/validate_04_estimates_prototype.py
 COPY projects/_03_independent_cqc/_01_filled_posts/_06_job_role_estimates/fargate/run_with_diagnostics.py /app/run_with_diagnostics.py
-COPY projects/_03_independent_cqc/_01_filled_posts/_06_job_role_estimates/fargate/run_variant.py /app/run_variant.py
 COPY projects/_03_independent_cqc/_01_filled_posts/_07_archive/fargate/archive_filled_posts_estimates.py /app/archive_filled_posts_estimates.py
 COPY projects/_03_independent_cqc/_01_filled_posts/_07_archive/fargate/archive_job_role_estimates.py /app/archive_job_role_estimates.py
 COPY projects/_03_independent_cqc/_01_filled_posts/_07_archive/fargate/validate_archive_job_role_estimates.py /app/validate_archive_job_role_estimates.py
