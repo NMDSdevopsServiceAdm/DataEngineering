@@ -244,33 +244,27 @@ class TestNullCountsForScattyWorkplaces:
         )
 
 
-class TestAddWorkplaceMedianEmployeeShare:
+class TestCalculateWorkplaceMonthEmployeeShare:
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param(case, id=case.id)
-            for case in Data.add_workplace_median_employee_share_test_cases
+            for case in Data.calculate_workplace_month_employee_share_test_cases
         ],
     )
-    def test_adds_share_median_and_gap(self, case):
-        schema_overrides = {
-            **{column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS},
-            EmpStatus.employees_pct: pl.Float32,
-            EmpStatus.submission_count: pl.UInt32,
-            EmpStatus.employees_pct_median: pl.Float32,
-            EmpStatus.employees_pct_minus_median: pl.Float32,
-        }
+    def test_returns_share_median_and_gap_for_each_reported_month(self, case):
+        input_lf = build_input_lf(case.input_data)
         expected_lf = pl.LazyFrame(
-            case.expected_data, schema_overrides=schema_overrides
-        )
-        input_lf = expected_lf.drop(
-            EmpStatus.employees_pct,
-            EmpStatus.submission_count,
-            EmpStatus.employees_pct_median,
-            EmpStatus.employees_pct_minus_median,
+            case.expected_data,
+            schema_overrides={
+                EmpStatus.employees_pct: pl.Float32,
+                EmpStatus.submission_count: pl.UInt32,
+                EmpStatus.employees_pct_median: pl.Float32,
+                EmpStatus.employees_pct_minus_median: pl.Float32,
+            },
         )
 
-        returned_lf = job.add_workplace_median_employee_share(input_lf)
+        returned_lf = job.calculate_workplace_month_employee_share(input_lf)
 
         pl_testing.assert_frame_equal(
             returned_lf,
