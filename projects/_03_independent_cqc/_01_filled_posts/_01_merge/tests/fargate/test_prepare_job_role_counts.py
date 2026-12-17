@@ -74,6 +74,30 @@ class TestMainOutputSchema:
             == CategoricalColumnTypes.JobRoleCatType
         )
 
+    @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_writes_job_role_counts_as_int16(
+        self, scan_parquet_mock: Mock, sink_to_parquet_mock: Mock
+    ):
+        scan_parquet_mock.return_value = pl.LazyFrame(
+            {
+                job.IndCQC.establishment_id: ["1"],
+                job.IndCQC.ascwds_worker_import_date: [None],
+                job.IndCQC.main_job_role_clean_labelled: [
+                    job.JRUtils.LIST_OF_JOB_ROLES_SORTED[0]
+                ],
+                AWKClean.location_id: ["1-001"],
+            },
+            schema_overrides={job.IndCQC.ascwds_worker_import_date: pl.Date},
+        )
+
+        job.main("source", "destination")
+
+        written_lf = sink_to_parquet_mock.call_args.kwargs["lazy_df"]
+        assert (
+            written_lf.collect_schema()[job.IndCQC.ascwds_job_role_counts] == pl.Int16
+        )
+
 
 @dataclass
 class IsCqcLocationTestCase:
