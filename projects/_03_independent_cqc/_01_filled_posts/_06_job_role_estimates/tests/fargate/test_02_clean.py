@@ -98,9 +98,14 @@ class MainTests(unittest.TestCase):
             self.CLEANED_DATA_DESTINATION,
         )
 
+        returned_lf = sink_to_parquet_mock.call_args.kwargs["lazy_df"]
+        index_column = IndCQC.id_per_locationid_import_date_job_role
+
         pltesting.assert_frame_equal(
-            sink_to_parquet_mock.call_args.kwargs["lazy_df"],
-            self.expected_estimated_job_role_posts_lf,
+            returned_lf.drop(index_column),
+            self.expected_estimated_job_role_posts_lf.drop(index_column),
             check_column_order=False,
             check_row_order=False,
         )
+        returned_index = returned_lf.collect()[index_column].to_list()
+        self.assertCountEqual(returned_index, range(len(returned_index)))

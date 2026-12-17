@@ -12,7 +12,7 @@ from utils import file_utils
 def write_reports(validation: pb.Validate, bucket_name: str, reports_path: str) -> None:
     """Writes the reports for a given `pb.Validate` object to s3, including:
         - summary report as an HTML `pb.GT`
-        - a pl.Dataframe for each failed step (if any) including every failing record
+        - a pl.Dataframe for each failed step (if any) with up to 500 failing records
 
     Args:
         validation (pb.Validate): the result of interrogating the defined validation
@@ -21,7 +21,9 @@ def write_reports(validation: pb.Validate, bucket_name: str, reports_path: str) 
         reports_path (str): the filepath for the reports
 
     Raises:
-        AssertionError: in case of the dataset failing the validation rules
+        AssertionError: in case of the dataset failing the validation rules, or a step
+            that could not be evaluated (pointblank deactivates it with `eval_error`
+            instead of failing, so it would otherwise pass unnoticed)
     """
     reports_path = reports_path.strip("/")
     file_utils.empty_s3_folder(bucket_name, reports_path)
@@ -45,6 +47,17 @@ def write_reports(validation: pb.Validate, bucket_name: str, reports_path: str) 
         for step in steps:
             _report_on_fail(step, validation, bucket_name, reports_path)
         raise  # ensures that the task fails if any warnings / errors
+
+    unevaluated_steps = [
+        step["i"]
+        for step in json.loads(validation.get_json_report())
+        if step.get("eval_error")
+    ]
+    if unevaluated_steps:
+        raise AssertionError(
+            f"Validation steps could not be evaluated: {unevaluated_steps}. "
+            "See report for details."
+        )
 
 
 def _report_on_fail(

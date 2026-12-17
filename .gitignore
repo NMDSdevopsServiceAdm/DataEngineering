@@ -71,3 +71,7 @@ lambdas/**.zip
 # update_run_log.sh working copies
 run_log_original/
 run_log_updated/
+
+# ------ SageMaker notebooks (live on the instance, not committed) ---- #
+notebooks/
+*.ipynb

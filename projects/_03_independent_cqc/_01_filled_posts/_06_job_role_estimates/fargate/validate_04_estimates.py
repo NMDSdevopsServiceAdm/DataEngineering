@@ -119,7 +119,8 @@ def main(
 def index_validation(bucket_name: str, source_path: str, reports_path: str) -> None:
     """Validates the uniqueness and consistency of the dataset's index columns.
 
-    The source is scanned lazily, so each step reads only the columns it needs.
+    The source is scanned lazily, so no step loads the whole table, at the cost of a scan
+    per step.
 
     Args:
         bucket_name (str): the bucket containing the dataset
@@ -175,9 +176,8 @@ def other_validation(
 ) -> None:
     """Validates the schema, values and consistency of the estimates dataset.
 
-    The source is scanned lazily, so most steps read only the columns they need, at the
-    cost of a scan per step. `specially` steps collect the whole table, which sets the
-    peak memory.
+    The source is scanned lazily, so only `specially` steps load the whole table (which
+    sets the peak memory), at the cost of a scan per step for the rest.
 
     Args:
         bucket_name (str): the bucket containing the datasets
@@ -460,9 +460,7 @@ def difference_within_drift_tolerance_expr() -> pl.Expr:
         IndCqcColumns.difference_between_estimate_filled_posts_and_summed_job_roles
     )
 
-    return difference_col.is_null() | difference_col.round(
-        2, mode="half_away_from_zero"
-    ).is_between(0, 1)
+    return difference_col.is_null() | difference_col.round(2).is_between(0, 1)
 
 
 def ascwds_job_role_ratios_merged_matches_coalesce_source() -> pl.Expr:

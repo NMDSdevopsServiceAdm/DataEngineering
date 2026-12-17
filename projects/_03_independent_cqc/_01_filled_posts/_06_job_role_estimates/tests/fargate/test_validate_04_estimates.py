@@ -177,6 +177,22 @@ class TestOtherValidation:
 
     @patch(f"{PATCH_PATH}.vl.write_reports")
     @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_validates_a_lazy_source(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+        compare_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        assert isinstance(validation.data, pl.LazyFrame)
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
     def test_writes_report_with_expected_steps(
         self,
         mock_scan_parquet: Mock,
