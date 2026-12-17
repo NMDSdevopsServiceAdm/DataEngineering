@@ -34,6 +34,8 @@ def _schema_overrides(data: dict) -> dict:
         column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS if column in data
     }
     overrides.update({column: pl.Float32 for column in PCT_COLUMNS if column in data})
+    if IndCQC.services_offered in data:
+        overrides[IndCQC.services_offered] = pl.List(pl.String)
     return overrides
 
 
@@ -158,6 +160,28 @@ class TestNullCountsForLowOrgRatio:
         expected_lf = build_expected_lf(case.expected_data)
 
         returned_lf = job.null_counts_for_low_org_ratio(test_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
+class TestNullCountsForHighOrgOtherShare:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_high_org_other_share_test_cases
+        ],
+    )
+    def test_nulls_clean_counts_only_where_org_other_share_is_too_high(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_high_org_other_share(test_lf)
 
         pl_testing.assert_frame_equal(
             returned_lf,
