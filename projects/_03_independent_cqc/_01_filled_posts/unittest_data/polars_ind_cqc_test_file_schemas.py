@@ -604,7 +604,7 @@ class CleanIndCQCSchema:
             (IndCQC.location_id, pl.String()),
             (IndCQC.cqc_location_import_date, pl.Date()),
             (IndCQC.care_home, pl.String()),
-            (IndCQC.number_of_beds, pl.Int64()),
+            (IndCQC.number_of_beds, pl.Int16()),
         ]
     )
 
