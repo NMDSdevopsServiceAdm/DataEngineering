@@ -252,6 +252,7 @@ def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
     minimum_months = 4
     minimum_low_month_share = 0.4
     maximum_gap = -0.4
+    float32_noise_decimals = 6
     scatty = "is_scatty"
     low_month_share = "low_month_share"
 
@@ -260,7 +261,12 @@ def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
         .group_by(IndCQC.location_id)
         .agg(
             pl.col(EmpStatus.submission_count).first(),
-            (pl.col(EmpStatus.employees_pct_minus_median) <= maximum_gap)
+            (
+                pl.col(EmpStatus.employees_pct_minus_median).round(
+                    float32_noise_decimals
+                )
+                <= maximum_gap
+            )
             .mean()
             .alias(low_month_share),
         )
