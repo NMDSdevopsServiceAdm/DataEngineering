@@ -65,8 +65,8 @@ def main(
     ).drop(Keys.import_date)
 
     non_res_lf = non_res_lf.with_columns(
-        ctUtils.bound_columns(
-            COLUMNS_TO_BOUND, lower_limit=MIN_BOUND, upper_limit=MAX_BOUND
+        pl.when(pl.col(COLUMNS_TO_BOUND).is_between(MIN_BOUND, MAX_BOUND)).then(
+            pl.col(COLUMNS_TO_BOUND)
         )
     )
 

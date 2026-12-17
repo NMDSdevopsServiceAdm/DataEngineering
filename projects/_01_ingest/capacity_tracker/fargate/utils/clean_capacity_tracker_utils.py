@@ -33,31 +33,6 @@ def agency_and_non_agency_values_differ_filter() -> pl.Expr:
     )
 
 
-def bound_columns(
-    columns: list[str],
-    lower_limit: int | None = None,
-    upper_limit: int | None = None,
-) -> pl.Expr:
-    """
-    Build an expression that nulls out-of-range values in the given columns, in place.
-
-    Args:
-        columns (list[str]): Columns to bound.
-        lower_limit (int | None): Minimum accepted value, inclusive. No lower bound if None.
-        upper_limit (int | None): Maximum accepted value, inclusive. No upper bound if None.
-
-    Returns:
-        pl.Expr: An expression bounding `columns`, nulling values outside the given range.
-    """
-    within_bounds = pl.lit(True)
-    if lower_limit is not None:
-        within_bounds &= pl.col(columns) >= lower_limit
-    if upper_limit is not None:
-        within_bounds &= pl.col(columns) <= upper_limit
-
-    return pl.when(within_bounds).then(pl.col(columns)).otherwise(None).name.keep()
-
-
 def add_total_employed_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Add columns totalling agency staff, non-agency staff, and combined staff employed.
