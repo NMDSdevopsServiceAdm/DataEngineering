@@ -111,7 +111,7 @@ EXPECTED_SCHEMA = pb.Schema(
         IndCqcColumns.imputed_posts_care_home_model: "Float32",
         IndCqcColumns.imputed_posts_non_res_combined_model: "Float32",
         IndCqcColumns.non_res_combined_model: "Float32",
-        IndCqcColumns.pir_people_directly_employed_dedup: "Int64",
+        IndCqcColumns.pir_people_directly_employed_dedup: "Int32",
         IndCqcColumns.posts_rolling_average_model: "Float32",
         IndCqcColumns.ct_care_home_total_employed_imputed: "Float32",
         IndCqcColumns.ct_non_res_care_workers_employed_imputed: "Float32",

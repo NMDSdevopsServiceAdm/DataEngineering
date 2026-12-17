@@ -74,7 +74,7 @@ METADATA_EXPECTED_SCHEMA = pb.Schema(
         IndCQC.imputed_posts_care_home_model: "Float32",
         IndCQC.imputed_posts_non_res_combined_model: "Float32",
         IndCQC.non_res_combined_model: "Float32",
-        IndCQC.pir_people_directly_employed_dedup: "Int64",
+        IndCQC.pir_people_directly_employed_dedup: "Int32",
         IndCQC.posts_rolling_average_model: "Float32",
         IndCQC.ct_care_home_total_employed_imputed: "Float32",
         IndCQC.ct_non_res_care_workers_employed_imputed: "Float32",
