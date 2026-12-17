@@ -125,7 +125,7 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def null_org_counts_and_update_rule(
+def null_emp_status_counts_and_update_rule(
     lf: pl.LazyFrame, flagged: pl.Expr, rule: str
 ) -> pl.LazyFrame:
     """
@@ -178,7 +178,7 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         RAW_COUNTS_TOTAL_EXPR,
         ORG_MONTH_COLUMNS,
     )
-    return null_org_counts_and_update_rule(
+    return null_emp_status_counts_and_update_rule(
         lf,
         (org_staff >= MINIMUM_ORG_STAFF) & (org_ratio <= minimum_org_ratio),
         EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
@@ -222,7 +222,7 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.when(~is_shared_lives).then(RAW_COUNTS_TOTAL_EXPR),
         ORG_MONTH_COLUMNS,
     )
-    return null_org_counts_and_update_rule(
+    return null_emp_status_counts_and_update_rule(
         lf,
         (org_staff >= MINIMUM_ORG_STAFF)
         & (other_share >= other_share_cutoff)
@@ -278,7 +278,7 @@ def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
     lf = lf.join(scatty_workplaces_lf, on=IndCQC.location_id, how="left")
-    lf = null_org_counts_and_update_rule(
+    lf = null_emp_status_counts_and_update_rule(
         lf,
         pl.col(scatty),
         EmploymentStatusFilteringRule.workplace_level_scatty_employee_share,
@@ -295,8 +295,8 @@ def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     job roles, so the median takes one value per month. Months with null or
     all-zero _clean counts aren't reported and are left out.
 
-    Built on one row per workplace-month, which peaked lower on memory than
-    `.over()` on the wide frame.
+    Aggregates to one row per workplace-month before the `.over()` calls, so
+    they run on a small frame.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts, one row per
