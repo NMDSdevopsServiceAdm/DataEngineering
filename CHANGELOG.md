@@ -6,6 +6,23 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added a rule to Employment Status cleaning that nulls counts for organisations where "other" is 50% or more of staff (excluding Shared Lives workplaces).
+- Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
+
+
+### Changed
+- Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
+
+
+### Improved
+
+
+### Fixed
+
+
+## [v2026.11.0] - 15/12/2026
+
+### Added
 - Added latitude and longitude to the merged and monthly coverage datasets, with validation checks.
 - Added `provider_id`, `current_region`, `current_cssr` and `primary_service_type` to the SLV estimates dataset, with validation checks.
 - Added validation of the monthly coverage dataset to the SfC-Internal step function.
