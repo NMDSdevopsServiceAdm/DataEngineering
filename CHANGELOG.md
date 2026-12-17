@@ -14,7 +14,8 @@ All notable changes to this project will be documented in this file.
 
 
 ### Improved
-- Removed repeated Categorical/Enum casts across the ind CQC merge and job role estimates jobs, moved the remaining casts to the clean jobs that create each column, and cast number of beds, worker records, job role counts, care home status count and PIR people directly employed to their smaller types there; archived job role metadata and grouped providers history need a one-off migration to the new types.
+- Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates jobs; each column is now cast once, in the clean job that creates it.
+- Cast number of beds, worker records, job role counts and care home status count to Int16 where they are created. Grouped providers and archived job role metadata history need a one-off migration to the new types.
 
 
 ### Fixed
