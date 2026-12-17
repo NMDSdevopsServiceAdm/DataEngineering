@@ -42,6 +42,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 - Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, replacing the deprecated `cut` with `bin_intervals` and making tests independent of join row order.
+- Validation reports now fail the task when a pointblank step cannot be evaluated, instead of passing it silently.
 - Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
 - Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.

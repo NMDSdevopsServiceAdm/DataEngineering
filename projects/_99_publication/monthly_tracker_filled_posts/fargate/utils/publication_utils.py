@@ -284,9 +284,8 @@ def _round_half_away_from_zero(value: pl.Expr, nearest: float) -> pl.Expr:
     input, far coarser than float noise) so float division noise
     (e.g. 0.15 / 0.1 = 1.4999999999999998) can't turn a tie into a miss.
 
-    Normalises an exact-zero result to positive zero: the away-from-zero
-    arithmetic can otherwise produce -0.0 for a negative input that rounds
-    to zero, which would display as a stray minus sign.
+    Normalises an exact-zero result to positive zero: a negative input that
+    rounds to zero would otherwise give -0.0, which displays as a stray minus sign.
 
     Args:
         value (pl.Expr): the numeric expression to round.
@@ -296,7 +295,7 @@ def _round_half_away_from_zero(value: pl.Expr, nearest: float) -> pl.Expr:
         pl.Expr: float expression rounded to the nearest multiple.
     """
     scaled = (value / nearest).round(9, mode="half_away_from_zero")
-    rounded = (scaled.abs() + 0.5).floor() * scaled.sign() * nearest
+    rounded = scaled.round(0, mode="half_away_from_zero") * nearest
     return pl.when(rounded == 0).then(0.0).otherwise(rounded)
 
 
