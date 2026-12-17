@@ -3657,6 +3657,12 @@ class CrossValidationUtilsData:
             known_posts=[None, 30.0],
             expected_bands=[None, "25-49"],
         ),
+        NonResSizeBandTestCase(
+            id="location_with_nan_known_posts_has_no_band",
+            location_ids=["loc0", "loc1"],
+            known_posts=[float("nan"), 30.0],
+            expected_bands=[None, "25-49"],
+        ),
     ]
 
 

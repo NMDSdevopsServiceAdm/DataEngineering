@@ -388,6 +388,6 @@ def calc_difference_between_estimate_filled_posts_and_summed_job_roles(
 
     return lf.with_columns(
         sum_expr.sub(pl.col(IndCQC.estimate_filled_posts))
-        .round(4, mode="half_away_from_zero")
+        .round(4)
         .alias(IndCQC.difference_between_estimate_filled_posts_and_summed_job_roles)
     )

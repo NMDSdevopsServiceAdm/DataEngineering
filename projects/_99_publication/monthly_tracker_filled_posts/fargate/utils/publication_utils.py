@@ -346,9 +346,7 @@ def round_percentage(column_name: str) -> pl.Expr:
         pl.Expr: float expression with the rounded percentage.
     """
     percentage = pl.col(column_name).cast(pl.Float64) * 100
-    return _round_half_away_from_zero(percentage, 0.1).round(
-        1, mode="half_away_from_zero"
-    )
+    return _round_half_away_from_zero(percentage, 0.1).round(1)
 
 
 def percentage_as_rounded_fraction(column_name: str) -> pl.Expr:
@@ -362,7 +360,7 @@ def percentage_as_rounded_fraction(column_name: str) -> pl.Expr:
     Returns:
         pl.Expr: the rounded fraction.
     """
-    return (round_percentage(column_name) / 100).round(3, mode="half_away_from_zero")
+    return (round_percentage(column_name) / 100).round(3)
 
 
 def round_to_whole_number(column_name: str) -> pl.Expr:
