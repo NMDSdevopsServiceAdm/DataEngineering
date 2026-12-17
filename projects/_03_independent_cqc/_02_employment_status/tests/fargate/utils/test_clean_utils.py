@@ -234,7 +234,33 @@ class TestNullCountsForScattyWorkplaces:
         test_lf = build_input_lf(case.input_data)
         expected_lf = build_expected_lf(case.expected_data)
 
-        returned_lf = job.null_counts_for_scatty_workplaces(test_lf)
+        returned_lf = job.null_counts_for_scatty_workplaces(
+            test_lf, job.calculate_workplace_month_employee_share(test_lf)
+        )
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
+class TestNullCountsForOutlierMonths:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_outlier_months_test_cases
+        ],
+    )
+    def test_nulls_only_outlier_months(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_outlier_months(
+            test_lf, job.calculate_workplace_month_employee_share(test_lf)
+        )
 
         pl_testing.assert_frame_equal(
             returned_lf,

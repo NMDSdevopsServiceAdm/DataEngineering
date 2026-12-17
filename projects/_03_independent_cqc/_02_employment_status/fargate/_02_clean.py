@@ -11,8 +11,9 @@ def main(
 
     Nulls counts for stale workplaces, for orgs with too few permanent/temporary
     staff or too many "other" staff, and for workplaces with erratic employee
-    share (recording why in ascwds_emp_stat_filtering_rule), then adds percentage
-    shares.
+    share, and for single workplace-months far below their workplace's median
+    employee share (recording why in ascwds_emp_stat_filtering_rule), then adds
+    percentage shares.
 
     Args:
         merged_data_source (str): path to the merged data
@@ -24,7 +25,9 @@ def main(
     lf = cUtils.create_clean_count_columns(lf)
     lf = cUtils.null_counts_for_low_org_ratio(lf)
     lf = cUtils.null_counts_for_high_org_other_share(lf)
-    lf = cUtils.null_counts_for_scatty_workplaces(lf)
+    workplace_month_lf = cUtils.calculate_workplace_month_employee_share(lf)
+    lf = cUtils.null_counts_for_scatty_workplaces(lf, workplace_month_lf)
+    lf = cUtils.null_counts_for_outlier_months(lf, workplace_month_lf)
     lf = cUtils.create_employment_status_pct_columns(lf)
 
     utils.sink_to_parquet(
