@@ -11,14 +11,18 @@ All notable changes to this project will be documented in this file.
 
 
 ### Changed
+- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, replacing the deprecated `cut` with `bin_intervals` and making tests independent of join row order.
+- Validation reports now fail the task when a pointblank step cannot be evaluated, instead of passing it silently.
 - Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
 
 
 ### Improved
+- Job role estimate validations now scan data lazily instead of loading the whole table.
 
 
 ### Fixed
+- Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 
 
 ## [v2026.11.0] - 15/12/2026
@@ -59,9 +63,6 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
-- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, replacing the deprecated `cut` with `bin_intervals` and making tests independent of join row order.
-- Validation reports now fail the task when a pointblank step cannot be evaluated, instead of passing it silently.
-- Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
 - Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.
 - Standardised CQC rating labels in Flatten CQC Ratings, nulled "Regulations met" and "Not all regulations met", and raised an error before writing if any rating is unknown.
@@ -85,7 +86,6 @@ All notable changes to this project will be documented in this file.
 - Removed the location-level permanent and temporary ratio rule from the Employment Status clean job; the organisation-level rule now needs 10 or more staff.
 
 ### Improved
-- Job role estimate validations now scan data lazily instead of loading the whole table.
 - Moved `create_standard_ratings_dataset` and `add_location_id_hash` into the CQC ratings utils module alongside the other flattening helpers.
 - Dropped unneeded columns from the hackathon worker turnover output at their last use.
 - Made the Trello cards skill ask clarifying questions before drafting cards.
@@ -93,7 +93,6 @@ All notable changes to this project will be documented in this file.
 - Improved the `flatten_cqc_ratings` job test with a mocked call-check test that each stage receives the previous stage's output.
 
 ### Fixed
-- Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 - Fixed the Flatten CQC Ratings good or outstanding flag so null-rated rows no longer set a location's flag to 0.
 - Fixed the latest CQC rating flag so "Current" wins over "Historic" on tied dates.
 - Fixed duplicate rows in cleaned filled posts when care-home rows contained nulls, by replacing the winsorization anti-join with a filter.
