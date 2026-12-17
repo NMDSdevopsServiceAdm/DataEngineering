@@ -525,6 +525,11 @@ class EmploymentStatusColumns:
 
     filtering_rule: str = "ascwds_emp_stat_filtering_rule"
 
+    employees_pct: str = "ascwds_emp_stat_employees_pct"
+    submission_count: str = "ascwds_emp_stat_submission_count"
+    employees_pct_median: str = employees_pct + "_median"
+    employees_pct_minus_median: str = employees_pct + "_minus_median"
+
     permanent_pct: str = "ascwds_emp_stat_permanent_pct"
     temporary_pct: str = "ascwds_emp_stat_temporary_pct"
     bank_or_pool_pct: str = "ascwds_emp_stat_bank_or_pool_pct"
