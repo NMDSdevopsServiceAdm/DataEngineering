@@ -125,7 +125,7 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def null_org_counts_and_update_rule(
+def null_emp_status_counts_and_update_rule(
     lf: pl.LazyFrame, flagged: pl.Expr, rule: str
 ) -> pl.LazyFrame:
     """
@@ -178,7 +178,7 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         RAW_COUNTS_TOTAL_EXPR,
         ORG_MONTH_COLUMNS,
     )
-    return null_org_counts_and_update_rule(
+    return null_emp_status_counts_and_update_rule(
         lf,
         (org_staff >= MINIMUM_ORG_STAFF) & (org_ratio <= minimum_org_ratio),
         EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
@@ -222,7 +222,7 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.when(~is_shared_lives).then(RAW_COUNTS_TOTAL_EXPR),
         ORG_MONTH_COLUMNS,
     )
-    return null_org_counts_and_update_rule(
+    return null_emp_status_counts_and_update_rule(
         lf,
         (org_staff >= MINIMUM_ORG_STAFF)
         & (other_share >= other_share_cutoff)
@@ -231,26 +231,79 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+def null_counts_for_workplaces_with_unstable_employee_share(
+    lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
+) -> pl.LazyFrame:
     """
-    Adds each workplace-month's employees share, and its workplace's
-    submission count, median share and the share minus that median.
+    Nulls all _clean counts for workplaces with unstable employee share, and
+    updates ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    A workplace is flagged with a minimum number of reported months, where a
+    minimum share of them are well below the workplace's median employees
+    share. Months count
+    once per workplace, not per job role row. Flagged workplaces are found on the
+    one-row-per-workplace-month frame and joined back.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+        workplace_month_lf (pl.LazyFrame): calculate_workplace_month_employee_share
+            output for lf.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged workplaces.
+    """
+    minimum_months = 4
+    minimum_low_month_share = 0.4
+    maximum_gap = -0.4
+    unstable = "is_unstable"
+    low_month_share = "low_month_share"
+
+    unstable_workplaces_lf = (
+        workplace_month_lf.group_by(IndCQC.location_id)
+        .agg(
+            pl.col(EmpStatus.submission_count).first(),
+            (pl.col(EmpStatus.employees_pct_minus_median).round(2) <= maximum_gap)
+            .mean()
+            .alias(low_month_share),
+        )
+        .filter(
+            (pl.col(EmpStatus.submission_count) >= minimum_months)
+            & (pl.col(low_month_share) >= minimum_low_month_share)
+        )
+        .select(IndCQC.location_id, pl.lit(True).alias(unstable))
+    )
+
+    lf = lf.join(unstable_workplaces_lf, on=IndCQC.location_id, how="left")
+    lf = null_emp_status_counts_and_update_rule(
+        lf,
+        pl.col(unstable),
+        EmploymentStatusFilteringRule.workplace_level_unstable_employee_share,
+    )
+    return lf.drop(unstable)
+
+
+def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Calculates each reported workplace-month's employees share, and its
+    workplace's submission count, median share and the share minus that median.
 
     Share is (permanent + temporary) / all five _clean counts, summed across
-    job roles, so the median takes one value per month. Months with null or all-zero
-    _clean counts aren't reported and get null in all four new columns.
+    job roles, so the median takes one value per month. Months with null or
+    all-zero _clean counts aren't reported and are left out.
 
-    Shares are built on a one-row-per-workplace-month frame and joined back,
-    which peaked lower on memory than `.over()` on the wide frame.
+    Aggregates to one row per workplace-month before the `.over()` calls, so
+    they run on a small frame.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts, one row per
             workplace-month and job role.
 
     Returns:
-        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
-            ascwds_emp_stat_submission_count, _median and _minus_median (negative
-            below the median) added.
+        pl.LazyFrame: one row per reported workplace-month with
+            ascwds_emp_stat_employees_pct, _submission_count, _median and
+            _minus_median (negative below the median).
     """
     workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
     employees = "employees"
@@ -292,4 +345,4 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
         )
     )
 
-    return lf.join(employees_pct_lf, on=workplace_month_keys, how="left")
+    return employees_pct_lf

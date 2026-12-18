@@ -11,6 +11,10 @@ class TestMain:
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.cUtils.create_employment_status_pct_columns")
+    @patch(
+        f"{PATCH_PATH}.cUtils.null_counts_for_workplaces_with_unstable_employee_share"
+    )
+    @patch(f"{PATCH_PATH}.cUtils.calculate_workplace_month_employee_share")
     @patch(f"{PATCH_PATH}.cUtils.null_counts_for_high_org_other_share")
     @patch(f"{PATCH_PATH}.cUtils.null_counts_for_low_org_ratio")
     @patch(f"{PATCH_PATH}.cUtils.create_clean_count_columns")
@@ -23,6 +27,8 @@ class TestMain:
         create_clean_count_columns_mock: Mock,
         null_org_ratio_mock: Mock,
         null_org_other_share_mock: Mock,
+        calculate_workplace_month_mock: Mock,
+        null_unstable_mock: Mock,
         create_employment_status_pct_columns_mock: Mock,
         sink_to_parquet_mock: Mock,
     ):
@@ -44,8 +50,15 @@ class TestMain:
         null_org_other_share_mock.assert_called_once_with(
             null_org_ratio_mock.return_value
         )
-        create_employment_status_pct_columns_mock.assert_called_once_with(
+        calculate_workplace_month_mock.assert_called_once_with(
             null_org_other_share_mock.return_value
+        )
+        null_unstable_mock.assert_called_once_with(
+            null_org_other_share_mock.return_value,
+            calculate_workplace_month_mock.return_value,
+        )
+        create_employment_status_pct_columns_mock.assert_called_once_with(
+            null_unstable_mock.return_value
         )
 
         sink_to_parquet_mock.assert_called_once_with(
