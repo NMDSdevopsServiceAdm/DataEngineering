@@ -2274,6 +2274,7 @@ class TestCleanUtilsData:
                 EmpStatus.submission_count: [3] * 3,
                 EmpStatus.employees_pct_median: [0.4] * 3,
                 EmpStatus.employees_pct_minus_median: [0.4, -0.2, 0.0],
+                EmpStatus.staff_total_clean: [5, 5, 5],
             },
         ),
         CleanUtilsTestCase(
@@ -2295,6 +2296,7 @@ class TestCleanUtilsData:
                 EmpStatus.submission_count: [2] * 2,
                 EmpStatus.employees_pct_median: [0.375] * 2,
                 EmpStatus.employees_pct_minus_median: [0.125, -0.125],
+                EmpStatus.staff_total_clean: [2, 4],
             },
         ),
         CleanUtilsTestCase(
@@ -2316,6 +2318,7 @@ class TestCleanUtilsData:
                 EmpStatus.submission_count: [1, 2, 2],
                 EmpStatus.employees_pct_median: [1.0, 0.5, 0.5],
                 EmpStatus.employees_pct_minus_median: [0.0] * 3,
+                EmpStatus.staff_total_clean: [2, 4, 4],
             },
         ),
         CleanUtilsTestCase(
@@ -2337,6 +2340,7 @@ class TestCleanUtilsData:
                 EmpStatus.submission_count: [2] * 2,
                 EmpStatus.employees_pct_median: [0.375] * 2,
                 EmpStatus.employees_pct_minus_median: [0.125, -0.125],
+                EmpStatus.staff_total_clean: [2, 4],
             },
         ),
     ]  # fmt: skip
@@ -2602,3 +2606,223 @@ class TestCleanUtilsData:
             },
         ),
     ]  # fmt: skip
+
+    null_counts_for_low_employee_share_months_test_cases = [
+        CleanUtilsTestCase(
+            id="only_outlier_month_nulled_and_stable_workplace_untouched",
+            # Shares are permanent / 10. loc1 median 0.8; month 5 is 0.6 below it.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 5 + ["loc2"] * 4,
+                IndCQC.published_job_role_label: ["A"] * 9,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, 2, 8, 8, 8, 8],
+                EmpStatus.temporary_count_clean: [0] * 9,
+                EmpStatus.bank_or_pool_count_clean: [0] * 9,
+                EmpStatus.agency_count_clean: [0] * 9,
+                EmpStatus.other_count_clean: [2, 2, 2, 2, 8, 2, 2, 2, 2],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 9,
+            },
+            expected_data={
+                IndCQC.location_id: ["loc1"] * 5 + ["loc2"] * 4,
+                IndCQC.published_job_role_label: ["A"] * 9,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, None, 8, 8, 8, 8],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0, None, 0, 0, 0, 0],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, None, 0, 0, 0, 0],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0, None, 0, 0, 0, 0],
+                EmpStatus.other_count_clean: [2, 2, 2, 2, None, 2, 2, 2, 2],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4 + [EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share] + [EmploymentStatusFilteringRule.populated] * 4,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="boundaries_of_four_months_ten_staff_and_half_gap_are_flagged",
+            # Median 1.0; month 4 is exactly 0.5 below it with exactly 10 staff.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 4,
+                IndCQC.published_job_role_label: ["A"] * 4,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 10, 5],
+                EmpStatus.temporary_count_clean: [0] * 4,
+                EmpStatus.bank_or_pool_count_clean: [0] * 4,
+                EmpStatus.agency_count_clean: [0] * 4,
+                EmpStatus.other_count_clean: [0, 0, 0, 5],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4,
+            },
+            expected_data={
+                IndCQC.location_id: ["loc1"] * 4,
+                IndCQC.published_job_role_label: ["A"] * 4,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 10, None],
+                EmpStatus.temporary_count_clean: [0, 0, 0, None],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, None],
+                EmpStatus.agency_count_clean: [0, 0, 0, None],
+                EmpStatus.other_count_clean: [0, 0, 0, None],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 3 + [EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share],
+            },
+        ),
+        CleanUtilsTestCase(
+            id="fewer_than_four_reported_months_not_nulled",
+            # Month 3 is 1.0 below the median but there are only 3 months.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 3,
+                IndCQC.published_job_role_label: ["A"] * 3,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 0],
+                EmpStatus.temporary_count_clean: [0] * 3,
+                EmpStatus.bank_or_pool_count_clean: [0] * 3,
+                EmpStatus.agency_count_clean: [0] * 3,
+                EmpStatus.other_count_clean: [0, 0, 10],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 3,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="month_with_fewer_than_ten_staff_not_nulled",
+            # Month 5 is 1.0 below the median but has 9 staff.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 5,
+                IndCQC.published_job_role_label: ["A"] * 5,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 10, 10, 0],
+                EmpStatus.temporary_count_clean: [0] * 5,
+                EmpStatus.bank_or_pool_count_clean: [0] * 5,
+                EmpStatus.agency_count_clean: [0] * 5,
+                EmpStatus.other_count_clean: [0, 0, 0, 0, 9],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 5,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="month_less_than_half_below_median_not_nulled",
+            # Month 5 is 0.4 below the 0.8 median.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 5,
+                IndCQC.published_job_role_label: ["A"] * 5,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, 4],
+                EmpStatus.temporary_count_clean: [0] * 5,
+                EmpStatus.bank_or_pool_count_clean: [0] * 5,
+                EmpStatus.agency_count_clean: [0] * 5,
+                EmpStatus.other_count_clean: [2, 2, 2, 2, 6],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 5,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="staff_and_share_use_whole_month_not_each_job_role_row",
+            # Month 5 has 2 role rows of 5 staff each: 10 staff and share 0.2.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 6,
+                IndCQC.published_job_role_label: ["A"] * 4 + ["A", "B"],
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, 1, 1],
+                EmpStatus.temporary_count_clean: [0] * 6,
+                EmpStatus.bank_or_pool_count_clean: [0] * 6,
+                EmpStatus.agency_count_clean: [0] * 6,
+                EmpStatus.other_count_clean: [2, 2, 2, 2, 4, 4],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 6,
+            },
+            expected_data={
+                IndCQC.location_id: ["loc1"] * 6,
+                IndCQC.published_job_role_label: ["A"] * 4 + ["A", "B"],
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, None, None],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.other_count_clean: [2, 2, 2, 2, None, None],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4 + [EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share] * 2,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="all_zero_month_not_counted_as_reported",
+            # 3 reported months plus an all-zero month. Month 3 is 1.0 below
+            # the median but only 3 months are reported.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 4,
+                IndCQC.published_job_role_label: ["A"] * 4,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 0, 0],
+                EmpStatus.temporary_count_clean: [0] * 4,
+                EmpStatus.bank_or_pool_count_clean: [0] * 4,
+                EmpStatus.agency_count_clean: [0] * 4,
+                EmpStatus.other_count_clean: [0, 0, 10, 0],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4,
+            },
+        ),
+        CleanUtilsTestCase(
+            id="staff_includes_agency_and_bank_counts",
+            # Month 5 has 0 employees and 10 staff, made up of bank and agency.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 5,
+                IndCQC.published_job_role_label: ["A"] * 5,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 10, 10, 0],
+                EmpStatus.temporary_count_clean: [0] * 5,
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, 5],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0, 5],
+                EmpStatus.other_count_clean: [0] * 5,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 5,
+            },
+            expected_data={
+                IndCQC.location_id: ["loc1"] * 5,
+                IndCQC.published_job_role_label: ["A"] * 5,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+                EmpStatus.permanent_count_clean: [10, 10, 10, 10, None],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0, None],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, None],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0, None],
+                EmpStatus.other_count_clean: [0, 0, 0, 0, None],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4 + [EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share],
+            },
+        ),
+        CleanUtilsTestCase(
+            id="every_outlier_month_nulled_and_median_not_recomputed",
+            # Median of the 6 shares is 0.8; months 5 and 6 are both 0.6 below it.
+            input_data={
+                IndCQC.location_id: ["loc1"] * 6,
+                IndCQC.published_job_role_label: ["A"] * 6,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 6, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, 2, 2],
+                EmpStatus.temporary_count_clean: [0] * 6,
+                EmpStatus.bank_or_pool_count_clean: [0] * 6,
+                EmpStatus.agency_count_clean: [0] * 6,
+                EmpStatus.other_count_clean: [2, 2, 2, 2, 8, 8],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 6,
+            },
+            expected_data={
+                IndCQC.location_id: ["loc1"] * 6,
+                IndCQC.published_job_role_label: ["A"] * 6,
+                IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1), date(2024, 6, 1)],
+                EmpStatus.permanent_count_clean: [8, 8, 8, 8, None, None],
+                EmpStatus.temporary_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.agency_count_clean: [0, 0, 0, 0, None, None],
+                EmpStatus.other_count_clean: [2, 2, 2, 2, None, None],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4 + [EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share] * 2,
+            },
+        ),
+    ]  # fmt: skip
+
+    # History is calculated before earlier rules null counts, so a month an
+    # earlier rule nulled still looks like an outlier in it.
+    outlier_month_already_nulled_history_input = {
+        IndCQC.location_id: ["loc1"] * 5,
+        IndCQC.published_job_role_label: ["A"] * 5,
+        IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+        EmpStatus.permanent_count_clean: [8, 8, 8, 8, 2],
+        EmpStatus.temporary_count_clean: [0] * 5,
+        EmpStatus.bank_or_pool_count_clean: [0] * 5,
+        EmpStatus.agency_count_clean: [0] * 5,
+        EmpStatus.other_count_clean: [2, 2, 2, 2, 8],
+        EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 5,
+    }  # fmt: skip
+
+    outlier_month_already_nulled_data = {
+        IndCQC.location_id: ["loc1"] * 5,
+        IndCQC.published_job_role_label: ["A"] * 5,
+        IndCQC.ascwds_workplace_import_date: [date(2024, 1, 1), date(2024, 2, 1), date(2024, 3, 1), date(2024, 4, 1), date(2024, 5, 1)],
+        EmpStatus.permanent_count_clean: [8, 8, 8, 8, None],
+        EmpStatus.temporary_count_clean: [0, 0, 0, 0, None],
+        EmpStatus.bank_or_pool_count_clean: [0, 0, 0, 0, None],
+        EmpStatus.agency_count_clean: [0, 0, 0, 0, None],
+        EmpStatus.other_count_clean: [2, 2, 2, 2, None],
+        EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.populated] * 4 + [EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio],
+    }  # fmt: skip
