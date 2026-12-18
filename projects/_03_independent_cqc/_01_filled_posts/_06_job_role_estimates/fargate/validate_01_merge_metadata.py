@@ -115,6 +115,7 @@ EXPECTED_SCHEMA = pb.Schema(
         IndCqcColumns.posts_rolling_average_model: "Float32",
         IndCqcColumns.ct_care_home_total_employed_imputed: "Float32",
         IndCqcColumns.ct_non_res_care_workers_employed_imputed: "Float32",
+        IndCqcColumns.care_home_status_count: "Int16",
         CQCLVal.services_offered_has_no_empty_or_null: "Int64",
         CQCLVal.services_offered_is_not_null: "Int64",
     }
