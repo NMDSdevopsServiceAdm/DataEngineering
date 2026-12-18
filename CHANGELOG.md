@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 
 ### Changed
+- Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
 
 
