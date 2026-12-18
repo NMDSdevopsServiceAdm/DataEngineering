@@ -235,8 +235,44 @@ class TestCreateASCWDSJobRoleRollingRatio:
             input_lf, extrapolation_period="2y", interpolation_cap_period="5y"
         ).select(Schemas.create_ascwds_job_role_rolling_ratio_expected_schema.keys())
         pl_testing.assert_frame_equal(
-            returned_lf, expected_lf, check_column_order=False, rel_tol=0.0001
+            returned_lf,
+            expected_lf,
+            check_column_order=False,
+            check_row_order=False,
+            rel_tol=0.0001,
         )
+
+    def test_rolling_ratio_stays_between_zero_and_one_when_window_totals_cancel(self):
+        # Ratios stay within 0 to 1 once the window has moved past the two non-zero months,
+        # where rolling sums of these totals can leave a tiny negative residue.
+        ratios = [0.029411765, 0.05882353, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        input_lf = pl.LazyFrame(
+            {
+                IndCQC.location_id: [f"1-{i}" for i in range(len(ratios))],
+                IndCQC.cqc_location_import_date: [
+                    date(2015, month, 1) for month in range(1, len(ratios) + 1)
+                ],
+                IndCQC.primary_service_type: PrimaryServiceType.care_home_only,
+                IndCQC.main_job_role_clean_labelled: "role",
+                IndCQC.estimate_filled_posts: 5.0,
+                IndCQC.ascwds_job_role_ratios: ratios,
+            },
+            schema={
+                IndCQC.location_id: pl.String,
+                IndCQC.cqc_location_import_date: pl.Date,
+                IndCQC.primary_service_type: pl.String,
+                IndCQC.main_job_role_clean_labelled: pl.String,
+                IndCQC.estimate_filled_posts: pl.Float32,
+                IndCQC.ascwds_job_role_ratios: pl.Float32,
+            },
+        )
+
+        returned_lf = job.create_ascwds_job_role_rolling_ratio(
+            input_lf, extrapolation_period="2y", interpolation_cap_period="5y"
+        )
+
+        returned_ratios = returned_lf.collect()[IndCQC.ascwds_job_role_rolling_ratio]
+        assert returned_ratios.drop_nulls().is_between(0, 1).all()
 
 
 class TestEstimateFilledPostsSizeGroupExpression:

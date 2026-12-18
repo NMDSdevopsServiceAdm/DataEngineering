@@ -1736,6 +1736,11 @@ round_percentage_test_cases = [
         expected_data=[(0.0005, 0.1), (-0.0015, -0.2)],
     ),
     RoundPercentageTestCase(
+        # 0.0015 * 100 / 0.1 is 1.4999999999999998 in floating point, not 1.5
+        id="a_half_way_tie_hidden_by_float_division_noise_rounds_away_from_zero",
+        expected_data=[(0.0015, 0.2), (0.0045, 0.5)],
+    ),
+    RoundPercentageTestCase(
         id="a_negative_value_that_rounds_to_zero_is_positive_zero",
         expected_data=[(-0.0001, 0.0)],
     ),

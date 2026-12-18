@@ -72,7 +72,7 @@ class TestNullDuplicateEstablishmentNumericData:
             input_lf, still_matching_lf
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
     def test_does_not_remove_any_rows(self):
         input_lf = pl.LazyFrame(

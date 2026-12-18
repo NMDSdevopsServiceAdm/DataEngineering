@@ -437,8 +437,8 @@ class CalculateFilledPostsPerBedRatioTests(unittest.TestCase):
         pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CreateBandedBedCountColumnTests(unittest.TestCase):
-    def test_create_banded_bed_count_column(self):
+class TestCreateBandedBedCountColumn:
+    def test_bands_care_home_beds_and_zeroes_non_res(self):
         expected_lf = pl.LazyFrame(
             Data.expected_create_banded_bed_count_column_rows,
             Schemas.expected_create_banded_bed_count_column_schema,

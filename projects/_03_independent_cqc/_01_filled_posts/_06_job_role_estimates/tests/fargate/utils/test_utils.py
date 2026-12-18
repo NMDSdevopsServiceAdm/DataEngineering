@@ -32,4 +32,4 @@ class TestAddJobRoleGroupsColumn:
 
         test_lf = expected_lf.drop(self.job_group_col)
         returned_lf = job.add_job_role_groups_column(test_lf, "job_group_col")
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)

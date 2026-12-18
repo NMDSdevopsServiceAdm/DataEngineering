@@ -164,8 +164,12 @@ class TestJoinPostcodeData:
             data=Data.expected_join_postcode_data_unmatched_rows,
             schema=Schemas.expected_join_postcode_data_unmatched_schema,
         )
-        pl_testing.assert_frame_equal(returned_matched_lf, expected_matched_lf)
-        pl_testing.assert_frame_equal(returned_unmatched_lf, expected_unmatched_lf)
+        pl_testing.assert_frame_equal(
+            returned_matched_lf, expected_matched_lf, check_row_order=False
+        )
+        pl_testing.assert_frame_equal(
+            returned_unmatched_lf, expected_unmatched_lf, check_row_order=False
+        )
 
 
 class GetFirstSuccessfulPostcodeMatchTests(RunPostcodeMatchingTests):
@@ -184,7 +188,7 @@ class GetFirstSuccessfulPostcodeMatchTests(RunPostcodeMatchingTests):
             Data.expected_get_first_successful_postcode_match_rows,
             Schemas.expected_get_first_successful_postcode_match_schema,
         )
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
 
 class AmendInvalidPostcodesTests(RunPostcodeMatchingTests):

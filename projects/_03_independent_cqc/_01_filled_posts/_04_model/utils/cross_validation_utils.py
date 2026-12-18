@@ -196,7 +196,8 @@ def add_non_res_size_band(
         pl.col(known_column)
         .mean()
         .over(location_column)
-        .cut(breaks, labels=labels, left_closed=True)
+        .fill_nan(None)  # bin_intervals would put NaN in the top band
+        .bin_intervals(breaks, labels=labels)
         .alias(ModelEvaluation.size_band)
     )
 

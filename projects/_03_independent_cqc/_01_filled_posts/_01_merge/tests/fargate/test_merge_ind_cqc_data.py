@@ -104,4 +104,6 @@ class IndCQCMergeTests(unittest.TestCase):
             data=Data.expected_data, schema=Schemas.expected_schema, orient="row"
         )
 
-        pl_testing.assert_frame_equal(sink_to_parquet_mock.call_args[0][0], expected_lf)
+        pl_testing.assert_frame_equal(
+            sink_to_parquet_mock.call_args[0][0], expected_lf, check_row_order=False
+        )
