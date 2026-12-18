@@ -24,7 +24,8 @@ def main(
     lf = cUtils.create_clean_count_columns(lf)
     lf = cUtils.null_counts_for_low_org_ratio(lf)
     lf = cUtils.null_counts_for_high_org_other_share(lf)
-    lf = cUtils.null_counts_for_scatty_workplaces(lf)
+    workplace_month_lf = cUtils.calculate_workplace_month_employee_share(lf)
+    lf = cUtils.null_counts_for_scatty_workplaces(lf, workplace_month_lf)
     lf = cUtils.create_employment_status_pct_columns(lf)
 
     utils.sink_to_parquet(

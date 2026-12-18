@@ -231,19 +231,23 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
+def null_counts_for_scatty_workplaces(
+    lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
+) -> pl.LazyFrame:
     """
     Nulls all _clean counts for workplaces with erratic employee share, and
     updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
     A workplace is flagged with 4 or more reported months where 40% or more are
     40 or more percentage points below its median employees share. Months count
-    once per workplace, not per job role row. Flagged workplaces are found on a
+    once per workplace, not per job role row. Flagged workplaces are found on the
     one-row-per-workplace-month frame and joined back.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts and
             ascwds_emp_stat_filtering_rule.
+        workplace_month_lf (pl.LazyFrame): calculate_workplace_month_employee_share
+            output for lf.
 
     Returns:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
@@ -257,8 +261,7 @@ def null_counts_for_scatty_workplaces(lf: pl.LazyFrame) -> pl.LazyFrame:
     low_month_share = "low_month_share"
 
     scatty_workplaces_lf = (
-        calculate_workplace_month_employee_share(lf)
-        .group_by(IndCQC.location_id)
+        workplace_month_lf.group_by(IndCQC.location_id)
         .agg(
             pl.col(EmpStatus.submission_count).first(),
             (
