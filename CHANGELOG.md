@@ -19,8 +19,8 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 - Job role estimate validations now scan data lazily instead of loading the whole table.
+- Replaced stage-local out-of-range nulling helpers (capacity tracker, ASC-WDS workplace, winsorize outliers) with inline Polars `is_between`.
 
-- Replaced the stage-local "null values outside a valid range" helpers (capacity tracker, ASC-WDS workplace, winsorize outliers) with inline Polars `is_between` expressions.
 
 ### Fixed
 - Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
