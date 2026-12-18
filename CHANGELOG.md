@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 
+- Replaced the stage-local "null values outside a valid range" helpers (capacity tracker, ASC-WDS workplace, winsorize outliers) with inline Polars `is_between` expressions.
 
 ### Fixed
 
