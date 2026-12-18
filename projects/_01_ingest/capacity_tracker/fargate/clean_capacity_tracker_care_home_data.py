@@ -84,7 +84,9 @@ def main(
     )
 
     care_home_lf = care_home_lf.with_columns(
-        ctUtils.bound_columns(COLUMNS_TO_BOUND, upper_limit=MAX_BOUND_DIRECTLY_EMPLOYED)
+        pl.when(pl.col(COLUMNS_TO_BOUND) <= MAX_BOUND_DIRECTLY_EMPLOYED).then(
+            pl.col(COLUMNS_TO_BOUND)
+        )
     )
 
     care_home_lf = ctUtils.add_total_employed_columns(care_home_lf)

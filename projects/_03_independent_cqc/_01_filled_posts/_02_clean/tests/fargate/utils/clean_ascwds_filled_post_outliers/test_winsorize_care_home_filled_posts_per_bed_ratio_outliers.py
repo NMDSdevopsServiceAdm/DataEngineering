@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from unittest.mock import Mock, patch
 
 import polars as pl
 import polars.testing as pl_testing
@@ -15,6 +16,8 @@ from projects._03_independent_cqc._01_filled_posts.unittest_data.polars_ind_cqc_
 )
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_values.categorical_column_values import CareHome
+
+PATCH_PATH = "projects._03_independent_cqc._01_filled_posts._02_clean.fargate.utils.clean_ascwds_filled_post_outliers.winsorize_care_home_filled_posts_per_bed_ratio_outliers"
 
 
 @dataclass
@@ -125,6 +128,40 @@ class TestWinsorizeCareHomeFilledPostsPerBedRatioOutliers:
             returned_lf.sort(IndCQC.location_id), expected_lf.sort(IndCQC.location_id)
         )
 
+    @patch(f"{PATCH_PATH}.combine_data")
+    @patch(f"{PATCH_PATH}.update_filtering_rule")
+    @patch(f"{PATCH_PATH}.winsorize_outliers")
+    @patch(f"{PATCH_PATH}.calculate_min_and_max_permitted_filled_posts_per_bed_ratios")
+    @patch(
+        f"{PATCH_PATH}.calculate_lower_and_upper_standardised_residual_percentile_cutoffs"
+    )
+    def test_keeps_ratio_only_when_residual_is_within_cutoffs(
+        self,
+        percentile_cutoffs_mock: Mock,
+        min_and_max_ratios_mock: Mock,
+        winsorize_outliers_mock: Mock,
+        update_filtering_rule_mock: Mock,
+        combine_data_mock: Mock,
+    ):
+        input_lf = pl.LazyFrame(
+            Data.unfiltered_ind_cqc_rows, Schemas.ind_cqc_schema, orient="row"
+        )
+        percentile_cutoffs_mock.return_value = pl.LazyFrame(
+            Data.duplicate_ratios_within_standardised_residual_cutoff_rows,
+            Schemas.duplicate_ratios_within_standardised_residual_cutoff_schema,
+            orient="row",
+        )
+        expected_lf = pl.LazyFrame(
+            Data.expected_duplicate_ratios_within_standardised_residual_cutoff_rows,
+            Schemas.expected_duplicate_ratios_within_standardised_residual_cutoff_schema,
+            orient="row",
+        )
+
+        job.winsorize_care_home_filled_posts_per_bed_ratio_outliers(input_lf)
+
+        returned_lf = min_and_max_ratios_mock.call_args.args[0]
+        pl_testing.assert_frame_equal(returned_lf, expected_lf)
+
 
 class TestSetValuesForWinsorization:
     def test_percentage_of_data_to_remove_as_outliers_value(self):
@@ -216,24 +253,6 @@ class TestCalculateLowerAndUpperStandardisedResidualPercentileCutoffs:
             job.calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
                 test_lf, percentage
             )
-
-
-class TestDuplicateRatiosWithinStandardisedResidualCutoffs:
-    def test_keeps_ratio_only_when_residual_is_within_cutoffs(self):
-        test_lf = pl.LazyFrame(
-            Data.duplicate_ratios_within_standardised_residual_cutoff_rows,
-            Schemas.duplicate_ratios_within_standardised_residual_cutoff_schema,
-            orient="row",
-        )
-
-        returned_lf = job.duplicate_ratios_within_standardised_residual_cutoffs(test_lf)
-
-        expected_lf = pl.LazyFrame(
-            Data.expected_duplicate_ratios_within_standardised_residual_cutoff_rows,
-            Schemas.expected_duplicate_ratios_within_standardised_residual_cutoff_schema,
-            orient="row",
-        )
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
 class TestCalculateMinAndMaxPermittedFilledPostsPerBedRatios:

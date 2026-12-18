@@ -76,7 +76,15 @@ def winsorize_care_home_filled_posts_per_bed_ratio_outliers(
         SetValuesForWinsorization.PERCENTAGE_OF_DATA_TO_REMOVE_AS_OUTLIERS,
     )
 
-    eligible_lf = duplicate_ratios_within_standardised_residual_cutoffs(eligible_lf)
+    eligible_lf = eligible_lf.with_columns(
+        pl.when(
+            pl.col(IndCQC.standardised_residual).is_between(
+                pl.col(IndCQC.lower_percentile), pl.col(IndCQC.upper_percentile)
+            )
+        )
+        .then(pl.col(IndCQC.filled_posts_per_bed_ratio))
+        .alias(IndCQC.filled_posts_per_bed_ratio_within_std_resids)
+    )
 
     eligible_lf = calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
         eligible_lf
@@ -215,33 +223,6 @@ def calculate_lower_and_upper_standardised_residual_percentile_cutoffs(
             upper_expr.alias(IndCQC.upper_percentile),
         ]
     )
-
-
-def duplicate_ratios_within_standardised_residual_cutoffs(
-    lf: pl.LazyFrame,
-) -> pl.LazyFrame:
-    """
-    Add the ratio where the standardised residual is within the cutoffs, else null.
-
-    Args:
-        lf (pl.LazyFrame): Contains filled_posts_per_bed_ratio,
-            standardised_residual, lower_percentile and upper_percentile.
-
-    Returns:
-        pl.LazyFrame: The input with filled_posts_per_bed_ratio_within_std_resids
-            added.
-    """
-    lf = lf.with_columns(
-        pl.when(
-            (pl.col(IndCQC.standardised_residual) >= pl.col(IndCQC.lower_percentile))
-            & (pl.col(IndCQC.standardised_residual) <= pl.col(IndCQC.upper_percentile))
-        )
-        .then(pl.col(IndCQC.filled_posts_per_bed_ratio))
-        .otherwise(pl.lit(None))
-        .alias(IndCQC.filled_posts_per_bed_ratio_within_std_resids)
-    )
-
-    return lf
 
 
 def calculate_min_and_max_permitted_filled_posts_per_bed_ratios(
