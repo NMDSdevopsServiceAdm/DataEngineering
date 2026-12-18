@@ -50,16 +50,20 @@ ESTIMATES_EXPECTED_SCHEMA = pb.Schema(
 METADATA_EXPECTED_SCHEMA = pb.Schema(
     columns={
         IndCQC.id_per_locationid_import_date: "UInt32",
-        IndCQC.current_cssr: "Categorical",
-        IndCQC.current_region: "Categorical",
-        IndCQC.current_icb: "Categorical",
-        IndCQC.current_rural_urban_indicator_2011: "Categorical",
-        IndCQC.current_lsoa21: "Categorical",
-        IndCQC.current_msoa21: "Categorical",
+        IndCQC.current_cssr: str(CategoricalColumnTypes.OnsCssrCatType),
+        IndCQC.current_region: str(CategoricalColumnTypes.OnsRegionCatType),
+        IndCQC.current_icb: str(CategoricalColumnTypes.OnsIcbCatType),
+        IndCQC.current_rural_urban_indicator_2011: str(
+            CategoricalColumnTypes.OnsRuralUrbanInd11EnumType
+        ),
+        IndCQC.current_lsoa21: str(CategoricalColumnTypes.OnsLsoa21CatType),
+        IndCQC.current_msoa21: str(CategoricalColumnTypes.OnsMsoa21CatType),
         IndCQC.imputed_registration_date: "Date",
         IndCQC.ascwds_filled_posts_dedup_clean: "Float32",
         IndCQC.ascwds_pir_merged: "Float32",
-        IndCQC.ascwds_filtering_rule: "Categorical",
+        IndCQC.ascwds_filtering_rule: str(
+            CategoricalColumnTypes.AscwdsFilteringRuleEnumType
+        ),
         IndCQC.estimate_filled_posts_source: str(
             CategoricalColumnTypes.EstimatesFilledPostSourceEnumType
         ),
@@ -70,7 +74,7 @@ METADATA_EXPECTED_SCHEMA = pb.Schema(
         IndCQC.imputed_posts_care_home_model: "Float32",
         IndCQC.imputed_posts_non_res_combined_model: "Float32",
         IndCQC.non_res_combined_model: "Float32",
-        IndCQC.pir_people_directly_employed_dedup: "Int64",
+        IndCQC.pir_people_directly_employed_dedup: "Int32",
         IndCQC.posts_rolling_average_model: "Float32",
         IndCQC.ct_care_home_total_employed_imputed: "Float32",
         IndCQC.ct_non_res_care_workers_employed_imputed: "Float32",

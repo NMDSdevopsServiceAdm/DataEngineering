@@ -15,9 +15,11 @@ class MainTests(unittest.TestCase):
     METADATA_DESTINATION = "some/other/destination"
 
     mock_estimate_lf = pl.LazyFrame(
-        schema=job.transformation_columns | job.metadata_columns
+        schema=dict.fromkeys(job.transformation_columns + job.metadata_columns)
     )
-    mock_prepared_job_role_counts_lf = pl.LazyFrame(schema=job.ascwds_columns_to_import)
+    mock_prepared_job_role_counts_lf = pl.LazyFrame(
+        schema=dict.fromkeys(job.ascwds_columns_to_import)
+    )
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
     @patch(f"{PATCH_PATH}.join_estimates_to_ascwds")

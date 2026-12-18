@@ -248,6 +248,9 @@ def main(
     workplace_lf = wUtils.null_slv_job_roles_when_not_known(workplace_lf)
 
     workplace_lf = workplace_lf.with_columns(bounds.filled_posts_expr)
+    workplace_lf = workplace_lf.with_columns(
+        pl.col(AWPClean.worker_records_bounded).cast(pl.Int16)
+    )
 
     workplace_lf = wUtils.merge_legacy_job_role_columns(
         workplace_lf, legacy_job_roles_dict

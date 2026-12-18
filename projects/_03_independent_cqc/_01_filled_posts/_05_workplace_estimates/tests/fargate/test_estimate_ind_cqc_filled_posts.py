@@ -41,6 +41,7 @@ class TestMain:
             source=ANY,
             selected_columns=job.ind_cqc_columns,
         )
+
         assert enrich_with_model_predictions_mock.call_count == 3
         combine_models_mock.assert_called_once()
         assert model_imputation_mock.call_count == 2
