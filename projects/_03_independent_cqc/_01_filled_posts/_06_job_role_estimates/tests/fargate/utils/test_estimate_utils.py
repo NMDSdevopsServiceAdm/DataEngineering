@@ -213,7 +213,7 @@ class TestReallocateHistoricalFilledPostsByJobRoleReturnsExpectedValues:
         input_lf = expected_lf.drop(IndCQC.estimate_filled_posts_by_job_role)
         returned_lf = job.reallocate_historical_filled_posts_by_job_role(input_lf)
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
 
 class TestReallocateHistoricalFilledPostsByJobRoleRaisesError(unittest.TestCase):

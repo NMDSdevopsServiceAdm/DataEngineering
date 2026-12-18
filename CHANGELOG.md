@@ -11,14 +11,18 @@ All notable changes to this project will be documented in this file.
 
 
 ### Changed
+- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, replacing the deprecated `cut` with `bin_intervals` and making tests independent of join row order.
+- Validation reports now fail the task when a pointblank step cannot be evaluated, instead of passing it silently.
 - Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
 
 
 ### Improved
+- Job role estimate validations now scan data lazily instead of loading the whole table.
 
 
 ### Fixed
+- Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 
 
 ## [v2026.11.0] - 15/12/2026
