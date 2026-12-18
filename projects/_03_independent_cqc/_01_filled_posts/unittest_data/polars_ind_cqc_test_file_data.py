@@ -1557,6 +1557,10 @@ class NullCtPostsToBedsOutliers:
         ("1-004", None, None, None, CTFilteringRule.missing_data),
         ("1-005", 1, 0.65, 1, CTFilteringRule.populated),
         ("1-006", 1, 6.01, 1, CTFilteringRule.populated),
+        ("1-007", 1, 0.66, 1, CTFilteringRule.populated),
+        ("1-008", 1, 6.00, 1, CTFilteringRule.populated),
+        ("1-009", 1, 0.67, 1, CTFilteringRule.populated),
+        ("1-010", 1, 5.99, 1, CTFilteringRule.populated),
     ]
     expected_null_ct_posts_to_beds_outliers_rows = [
         ("1-001", 1, 1.00, 1, CTFilteringRule.populated),
@@ -1565,6 +1569,10 @@ class NullCtPostsToBedsOutliers:
         ("1-004", None, None, None, CTFilteringRule.missing_data),
         ("1-005", 1, 0.65, None, CTFilteringRule.beds_ratio_outlier),
         ("1-006", 1, 6.01, None, CTFilteringRule.beds_ratio_outlier),
+        ("1-007", 1, 0.66, None, CTFilteringRule.beds_ratio_outlier),
+        ("1-008", 1, 6.00, None, CTFilteringRule.beds_ratio_outlier),
+        ("1-009", 1, 0.67, 1, CTFilteringRule.populated),
+        ("1-010", 1, 5.99, 1, CTFilteringRule.populated),
     ]
 
 
