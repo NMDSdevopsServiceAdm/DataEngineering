@@ -51,11 +51,6 @@ OTHER_VALIDATION_COLS_TO_IMPORT = [
     PartitionKeys.year,
 ]
 
-IND_CQC_IMPUTE_COLS_TO_IMPORT = [
-    IndCqcColumns.location_id,
-    IndCqcColumns.cqc_location_import_date,
-]
-
 EXPECTED_SCHEMA = pb.Schema(
     columns={
         IndCqcColumns.id_per_locationid_import_date_job_role: "UInt32",
@@ -122,14 +117,24 @@ def main(
 
 
 def index_validation(bucket_name: str, source_path: str, reports_path: str) -> None:
-    source_df = utils.read_parquet(
+    """Validates the uniqueness and consistency of the dataset's index columns.
+
+    The source is scanned lazily, so no step loads the whole table, at the cost of a scan
+    per step.
+
+    Args:
+        bucket_name (str): the bucket containing the dataset
+        source_path (str): the path to the dataset to validate
+        reports_path (str): the output path to write reports to
+    """
+    source_lf = utils.scan_parquet(
         source=f"s3://{bucket_name}/{source_path}",
         selected_columns=INDEX_VALIDATION_COLS_TO_IMPORT,
     )
 
     validation = (
         pb.Validate(
-            data=source_df,
+            data=source_lf,
             label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,
@@ -169,21 +174,32 @@ def index_validation(bucket_name: str, source_path: str, reports_path: str) -> N
 def other_validation(
     bucket_name: str, source_path: str, compare_path: str, reports_path: str
 ) -> None:
-    source_df = utils.read_parquet(
+    """Validates the schema, values and consistency of the estimates dataset.
+
+    The source is scanned lazily, so only `specially` steps load the whole table (which
+    sets the peak memory), at the cost of a scan per step for the rest.
+
+    Args:
+        bucket_name (str): the bucket containing the datasets
+        source_path (str): the path to the dataset to validate
+        compare_path (str): the path to the dataset whose row count the source must match
+        reports_path (str): the output path to write reports to
+    """
+    source_lf = utils.scan_parquet(
         source=f"s3://{bucket_name}/{source_path}",
         selected_columns=OTHER_VALIDATION_COLS_TO_IMPORT,
     )
 
-    compare_df = utils.read_parquet(
-        source=f"s3://{bucket_name}/{compare_path}",
-        selected_columns=IND_CQC_IMPUTE_COLS_TO_IMPORT,
+    expected_row_count = (
+        utils.scan_parquet(source=f"s3://{bucket_name}/{compare_path}")
+        .select(pl.len())
+        .collect()
+        .item()
     )
-
-    expected_row_count = compare_df.height
 
     validation = (
         pb.Validate(
-            data=source_df,
+            data=source_lf,
             label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,

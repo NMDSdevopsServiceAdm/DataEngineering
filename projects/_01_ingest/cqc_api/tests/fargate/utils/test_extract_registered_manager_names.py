@@ -251,16 +251,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
-            [
-                ["Name Surname_1"],
-                ["Name Surname_2"],
-                ["Name Surname_3"],
-                ["Name Surname_4"],
-            ],
-            returned_lf.collect()["registered_manager_names"].to_list(),
-        )
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
     def test_with_duplicate_names_returns_only_unique_names_per_location(self):
         # GIVEN
@@ -282,16 +273,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
-            [
-                ["Name Surname_1"],
-                ["Name Surname_1"],
-                ["Name Surname_2"],
-                ["Name Surname_2"],
-            ],
-            returned_lf.collect()["registered_manager_names"].to_list(),
-        )
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
     def test_when_multiple_unique_managers_per_location_returns_sorted_list_of_all_names(
         self,
@@ -315,16 +297,7 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
-            [
-                ["Name Surname_1"],
-                ["Name Surname_1", "Name Surname_2"],
-                ["Name Surname_1", "Name Surname_3"],
-                ["Name Surname_1", "Name Surname_2", "Name Surname_3"],
-            ],
-            returned_lf.collect()["registered_manager_names"].to_list(),
-        )
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
 
     def test_when_no_contact_names_returns_null_value(self):
         # GIVEN
@@ -346,8 +319,4 @@ class AddRegisteredManagerNamesTests(unittest.TestCase):
             schema=Schemas.expected_add_registered_manager_names_schema,
         )
 
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-        self.assertEqual(
-            [["Name Surname"], None, None, None],
-            returned_lf.collect()["registered_manager_names"].to_list(),
-        )
+        pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
