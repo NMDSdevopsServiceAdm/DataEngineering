@@ -35,7 +35,6 @@ ORG_MONTH_COLUMNS = [IndCQC.organisation_id, IndCQC.ascwds_workplace_import_date
 WORKPLACE_MONTH_COLUMNS = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
 MINIMUM_STAFF = 10  # per org-month and per workplace-month
 MINIMUM_REPORTED_MONTHS = 4
-FLOAT32_ROUND_DECIMALS = 6  # removes float32 noise before threshold comparisons
 
 
 def deduplicate_employment_status_counts(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -234,15 +233,16 @@ def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
-def null_counts_for_scatty_workplaces(
+def null_counts_for_workplaces_with_unstable_employee_share(
     lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
 ) -> pl.LazyFrame:
     """
-    Nulls all _clean counts for workplaces with erratic employee share, and
+    Nulls all _clean counts for workplaces with unstable employee share, and
     updates ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    A workplace is flagged with 4 or more reported months where 40% or more are
-    40 or more percentage points below its median employees share. Months count
+    A workplace is flagged with a minimum number of reported months, where a
+    minimum share of them are well below the workplace's median employees
+    share. Months count
     once per workplace, not per job role row. Flagged workplaces are found on the
     one-row-per-workplace-month frame and joined back.
 
@@ -258,19 +258,14 @@ def null_counts_for_scatty_workplaces(
     """
     minimum_low_month_share = 0.4
     maximum_gap = -0.4
-    scatty = "is_scatty"
+    unstable = "is_unstable"
     low_month_share = "low_month_share"
 
-    scatty_workplaces_lf = (
+    unstable_workplaces_lf = (
         workplace_month_lf.group_by(IndCQC.location_id)
         .agg(
             pl.col(EmpStatus.submission_count).first(),
-            (
-                pl.col(EmpStatus.employees_pct_minus_median).round(
-                    FLOAT32_ROUND_DECIMALS
-                )
-                <= maximum_gap
-            )
+            (pl.col(EmpStatus.employees_pct_minus_median).round(2) <= maximum_gap)
             .mean()
             .alias(low_month_share),
         )
@@ -278,19 +273,19 @@ def null_counts_for_scatty_workplaces(
             (pl.col(EmpStatus.submission_count) >= MINIMUM_REPORTED_MONTHS)
             & (pl.col(low_month_share) >= minimum_low_month_share)
         )
-        .select(IndCQC.location_id, pl.lit(True).alias(scatty))
+        .select(IndCQC.location_id, pl.lit(True).alias(unstable))
     )
 
-    lf = lf.join(scatty_workplaces_lf, on=IndCQC.location_id, how="left")
+    lf = lf.join(unstable_workplaces_lf, on=IndCQC.location_id, how="left")
     lf = null_emp_status_counts_and_update_rule(
         lf,
-        pl.col(scatty),
-        EmploymentStatusFilteringRule.workplace_level_scatty_employee_share,
+        pl.col(unstable),
+        EmploymentStatusFilteringRule.workplace_level_unstable_employee_share,
     )
-    return lf.drop(scatty)
+    return lf.drop(unstable)
 
 
-def null_counts_for_outlier_months(
+def null_counts_for_low_employee_share_months(
     lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
 ) -> pl.LazyFrame:
     """
@@ -318,10 +313,7 @@ def null_counts_for_outlier_months(
     outlier_months_lf = workplace_month_lf.filter(
         (pl.col(EmpStatus.submission_count) >= MINIMUM_REPORTED_MONTHS)
         & (pl.col(EmpStatus.staff_total_clean) >= MINIMUM_STAFF)
-        & (
-            pl.col(EmpStatus.employees_pct_minus_median).round(FLOAT32_ROUND_DECIMALS)
-            <= maximum_gap
-        )
+        & (pl.col(EmpStatus.employees_pct_minus_median).round(2) <= maximum_gap)
     ).select(*WORKPLACE_MONTH_COLUMNS, pl.lit(True).alias(outlier))
 
     lf = lf.join(outlier_months_lf, on=WORKPLACE_MONTH_COLUMNS, how="left")
