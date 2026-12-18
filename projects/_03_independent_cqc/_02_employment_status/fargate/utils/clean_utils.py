@@ -32,8 +32,10 @@ RAW_COUNT_COLUMNS = [
 CLEAN_COUNT_COLUMNS = list(DEDUP_TO_CLEAN_COUNT_COLUMNS.values())
 RAW_COUNTS_TOTAL_EXPR = reduce(operator.add, map(pl.col, RAW_COUNT_COLUMNS))
 ORG_MONTH_COLUMNS = [IndCQC.organisation_id, IndCQC.ascwds_workplace_import_date]
-MINIMUM_STAFF = 10
+WORKPLACE_MONTH_COLUMNS = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
+MINIMUM_STAFF = 10  # per org-month and per workplace-month
 MINIMUM_REPORTED_MONTHS = 4
+FLOAT32_ROUND_DECIMALS = 6  # removes float32 noise before threshold comparisons
 
 
 def deduplicate_employment_status_counts(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -256,7 +258,6 @@ def null_counts_for_scatty_workplaces(
     """
     minimum_low_month_share = 0.4
     maximum_gap = -0.4
-    float32_noise_decimals = 6
     scatty = "is_scatty"
     low_month_share = "low_month_share"
 
@@ -266,7 +267,7 @@ def null_counts_for_scatty_workplaces(
             pl.col(EmpStatus.submission_count).first(),
             (
                 pl.col(EmpStatus.employees_pct_minus_median).round(
-                    float32_noise_decimals
+                    FLOAT32_ROUND_DECIMALS
                 )
                 <= maximum_gap
             )
@@ -299,7 +300,7 @@ def null_counts_for_outlier_months(
 
     Only workplaces with 4 or more reported months are considered. Staff and
     share are per workplace-month, not per job role row. Flagged months are
-    found on small one-row-per-workplace-month frames and joined back.
+    found on the one-row-per-workplace-month frame and joined back.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts and
@@ -312,31 +313,18 @@ def null_counts_for_outlier_months(
             flagged workplace-months.
     """
     maximum_gap = -0.5
-    float32_noise_decimals = 6
-    month_staff = "month_staff"
     outlier = "is_outlier"
-    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
 
-    low_months_lf = workplace_month_lf.filter(
+    outlier_months_lf = workplace_month_lf.filter(
         (pl.col(EmpStatus.submission_count) >= MINIMUM_REPORTED_MONTHS)
+        & (pl.col(EmpStatus.staff_total_clean) >= MINIMUM_STAFF)
         & (
-            pl.col(EmpStatus.employees_pct_minus_median).round(float32_noise_decimals)
+            pl.col(EmpStatus.employees_pct_minus_median).round(FLOAT32_ROUND_DECIMALS)
             <= maximum_gap
         )
-    ).select(workplace_month_keys)
+    ).select(*WORKPLACE_MONTH_COLUMNS, pl.lit(True).alias(outlier))
 
-    staffed_months_lf = (
-        lf.group_by(workplace_month_keys)
-        .agg(pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(month_staff))
-        .filter(pl.col(month_staff) >= MINIMUM_STAFF)
-        .select(workplace_month_keys)
-    )
-
-    outlier_months_lf = low_months_lf.join(
-        staffed_months_lf, on=workplace_month_keys, how="inner"
-    ).with_columns(pl.lit(True).alias(outlier))
-
-    lf = lf.join(outlier_months_lf, on=workplace_month_keys, how="left")
+    lf = lf.join(outlier_months_lf, on=WORKPLACE_MONTH_COLUMNS, how="left")
     lf = null_emp_status_counts_and_update_rule(
         lf,
         pl.col(outlier),
@@ -347,12 +335,13 @@ def null_counts_for_outlier_months(
 
 def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Calculates each reported workplace-month's employees share, and its
-    workplace's submission count, median share and the share minus that median.
+    Calculates each reported workplace-month's staff count, employees share, and
+    its workplace's submission count, median share and the share minus that
+    median.
 
-    Share is (permanent + temporary) / all five _clean counts, summed across
-    job roles, so the median takes one value per month. Months with null or
-    all-zero _clean counts aren't reported and are left out.
+    Staff is all five _clean counts and share is (permanent + temporary) / staff,
+    summed across job roles, so the median takes one value per month. Months with
+    null or all-zero _clean counts aren't reported and are left out.
 
     Aggregates to one row per workplace-month before the `.over()` calls, so
     they run on a small frame.
@@ -363,16 +352,15 @@ def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
 
     Returns:
         pl.LazyFrame: one row per reported workplace-month with
-            ascwds_emp_stat_employees_pct, _submission_count, _median and
-            _minus_median (negative below the median).
+            ascwds_emp_stat_staff_total_clean, _employees_pct, _submission_count,
+            _employees_pct_median and _employees_pct_minus_median (negative
+            below the median).
     """
-    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
     employees = "employees"
-    total = "total"
 
     employees_pct_lf = (
         lf.filter(pl.col(EmpStatus.permanent_count_clean).is_not_null())
-        .group_by(workplace_month_keys)
+        .group_by(WORKPLACE_MONTH_COLUMNS)
         .agg(
             (
                 pl.col(EmpStatus.permanent_count_clean)
@@ -380,14 +368,18 @@ def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
             )
             .sum()
             .alias(employees),
-            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(total),
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS)
+            .sum()
+            .alias(EmpStatus.staff_total_clean),
         )
-        .filter(pl.col(total) > 0)
+        .filter(pl.col(EmpStatus.staff_total_clean) > 0)
         .select(
-            *workplace_month_keys,
-            (pl.col(employees).cast(pl.Float32) / pl.col(total).cast(pl.Float32)).alias(
-                EmpStatus.employees_pct
-            ),
+            *WORKPLACE_MONTH_COLUMNS,
+            EmpStatus.staff_total_clean,
+            (
+                pl.col(employees).cast(pl.Float32)
+                / pl.col(EmpStatus.staff_total_clean).cast(pl.Float32)
+            ).alias(EmpStatus.employees_pct),
         )
         .with_columns(
             pl.col(EmpStatus.employees_pct)

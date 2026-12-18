@@ -269,6 +269,22 @@ class TestNullCountsForOutlierMonths:
             check_column_order=False,
         )
 
+    def test_keeps_rule_of_month_already_nulled_by_earlier_rule(self):
+        history_lf = job.calculate_workplace_month_employee_share(
+            build_input_lf(Data.outlier_month_already_nulled_history_input)
+        )
+        test_lf = build_input_lf(Data.outlier_month_already_nulled_data)
+        expected_lf = build_expected_lf(Data.outlier_month_already_nulled_data)
+
+        returned_lf = job.null_counts_for_outlier_months(test_lf, history_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
 
 class TestCalculateWorkplaceMonthEmployeeShare:
     @pytest.mark.parametrize(

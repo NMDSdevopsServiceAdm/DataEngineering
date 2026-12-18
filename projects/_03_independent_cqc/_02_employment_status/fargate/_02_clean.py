@@ -9,11 +9,10 @@ def main(
     """
     Cleans the merged employment status data.
 
-    Nulls counts for stale workplaces, for orgs with too few permanent/temporary
-    staff or too many "other" staff, and for workplaces with erratic employee
-    share, and for single workplace-months far below their workplace's median
-    employee share (recording why in ascwds_emp_stat_filtering_rule), then adds
-    percentage shares.
+    Nulls counts, recording why in ascwds_emp_stat_filtering_rule, for: stale
+    workplaces; orgs with too few permanent/temporary or too many "other" staff;
+    workplaces with erratic employee share; and workplace-months far below their
+    workplace's median employee share. Then adds percentage shares.
 
     Args:
         merged_data_source (str): path to the merged data
