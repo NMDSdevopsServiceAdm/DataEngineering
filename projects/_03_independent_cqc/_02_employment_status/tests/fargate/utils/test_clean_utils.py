@@ -222,21 +222,23 @@ class TestDedupThenRatioRules:
         )
 
 
-class TestNullCountsForScattyWorkplaces:
+class TestNullCountsForWorkplacesWithUnstableEmployeeShare:
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param(case, id=case.id)
-            for case in Data.null_counts_for_scatty_workplaces_test_cases
+            for case in Data.null_counts_for_workplaces_with_unstable_employee_share_test_cases
         ],
     )
-    def test_nulls_whole_history_only_for_scatty_workplaces(self, case):
+    def test_nulls_whole_history_only_for_unstable_workplaces(self, case):
         test_lf = build_input_lf(case.input_data)
         expected_lf = build_expected_lf(case.expected_data)
 
         workplace_month_lf = job.calculate_workplace_month_employee_share(test_lf)
 
-        returned_lf = job.null_counts_for_scatty_workplaces(test_lf, workplace_month_lf)
+        returned_lf = job.null_counts_for_workplaces_with_unstable_employee_share(
+            test_lf, workplace_month_lf
+        )
 
         pl_testing.assert_frame_equal(
             returned_lf,

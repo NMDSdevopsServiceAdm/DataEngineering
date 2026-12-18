@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Added a rule to Employment Status cleaning that nulls counts for organisations where "other" is 50% or more of staff (excluding Shared Lives workplaces).
-- Added a rule to Employment Status cleaning that nulls counts for workplaces with erratic employee share, using each workplace's median employees share.
+- Added a rule to Employment Status cleaning that nulls counts for workplaces with unstable employee share, using each workplace's median employees share.
 
 
 ### Changed

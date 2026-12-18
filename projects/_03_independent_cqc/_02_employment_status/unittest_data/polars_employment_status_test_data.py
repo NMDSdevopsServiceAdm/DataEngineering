@@ -2341,7 +2341,7 @@ class TestCleanUtilsData:
         ),
     ]  # fmt: skip
 
-    null_counts_for_scatty_workplaces_test_cases = [
+    null_counts_for_workplaces_with_unstable_employee_share_test_cases = [
         CleanUtilsTestCase(
             id="flagged_workplace_nulled_in_every_month_and_stable_one_untouched",
             # Shares are permanent / 10. loc1 median 0.8; 2 of 5 months (40%, the
@@ -2366,7 +2366,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 5 + [0] * 4,
                 EmpStatus.agency_count_clean: [None] * 5 + [0] * 4,
                 EmpStatus.other_count_clean: [None] * 5 + [2, 2, 2, 2],
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 5 + [EmploymentStatusFilteringRule.populated] * 4,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 5 + [EmploymentStatusFilteringRule.populated] * 4,
             },
         ),
         CleanUtilsTestCase(
@@ -2392,7 +2392,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 4,
                 EmpStatus.agency_count_clean: [None] * 4,
                 EmpStatus.other_count_clean: [None] * 4,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 4,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 4,
             },
         ),
         CleanUtilsTestCase(
@@ -2464,13 +2464,13 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 6,
                 EmpStatus.agency_count_clean: [None] * 6,
                 EmpStatus.other_count_clean: [None] * 6,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 6,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 6,
             },
         ),
         CleanUtilsTestCase(
             id="only_populated_rule_updated_and_null_months_not_counted",
             # May (org rule) and Jun (missing data) are already null: not reported
-            # months, so they keep their rule. The 4 reported months are scatty.
+            # months, so they keep their rule. The 4 reported months are unstable.
             input_data={
                 IndCQC.location_id: ["loc1"] * 6,
                 IndCQC.published_job_role_label: ["A"] * 6,
@@ -2491,7 +2491,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 6,
                 EmpStatus.agency_count_clean: [None] * 6,
                 EmpStatus.other_count_clean: [None] * 6,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 4 + [EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio, EmploymentStatusFilteringRule.missing_data],
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 4 + [EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio, EmploymentStatusFilteringRule.missing_data],
             },
         ),
         CleanUtilsTestCase(
@@ -2517,7 +2517,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 5,
                 EmpStatus.agency_count_clean: [None] * 5,
                 EmpStatus.other_count_clean: [None] * 5,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 5,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 5,
             },
         ),
         CleanUtilsTestCase(
@@ -2543,7 +2543,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 5,
                 EmpStatus.agency_count_clean: [None] * 5,
                 EmpStatus.other_count_clean: [None] * 5,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 5,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 5,
             },
         ),
         CleanUtilsTestCase(
@@ -2598,7 +2598,7 @@ class TestCleanUtilsData:
                 EmpStatus.bank_or_pool_count_clean: [None] * 4 + [0] * 5,
                 EmpStatus.agency_count_clean: [None] * 4 + [0] * 5,
                 EmpStatus.other_count_clean: [None] * 4 + [2] * 5,
-                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_scatty_employee_share] * 4 + [EmploymentStatusFilteringRule.populated] * 5,
+                EmpStatus.filtering_rule: [EmploymentStatusFilteringRule.workplace_level_unstable_employee_share] * 4 + [EmploymentStatusFilteringRule.populated] * 5,
             },
         ),
     ]  # fmt: skip
