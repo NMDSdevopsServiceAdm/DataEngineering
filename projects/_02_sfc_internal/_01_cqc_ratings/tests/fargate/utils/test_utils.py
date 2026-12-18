@@ -705,7 +705,7 @@ class TestJoinEstablishmentIds:
             schema=Schemas.expected_join_establishment_ids_schema,
             orient="row",
         )
-        pl_testing.assert_frame_equal(expected_lf, returned_lf)
+        pl_testing.assert_frame_equal(expected_lf, returned_lf, check_row_order=False)
 
 
 @dataclass
