@@ -525,6 +525,7 @@ class EmploymentStatusColumns:
 
     filtering_rule: str = "ascwds_emp_stat_filtering_rule"
 
+    staff_total_clean: str = "ascwds_emp_stat_staff_total_clean"
     employees_pct: str = "ascwds_emp_stat_employees_pct"
     submission_count: str = "ascwds_emp_stat_submission_count"
     employees_pct_median: str = employees_pct + "_median"

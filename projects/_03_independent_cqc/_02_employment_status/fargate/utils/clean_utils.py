@@ -1,3 +1,6 @@
+import operator
+from functools import reduce
+
 import polars as pl
 
 import projects._03_independent_cqc.utils.cleaning_utils as cleaningUtils
@@ -7,7 +10,10 @@ from utils.column_names.ind_cqc_pipeline_columns import (
     EmploymentStatusColumns as EmpStatus,
 )
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
-from utils.column_values.categorical_column_values import EmploymentStatusFilteringRule
+from utils.column_values.categorical_column_values import (
+    EmploymentStatusFilteringRule,
+    Services,
+)
 
 DEDUP_TO_CLEAN_COUNT_COLUMNS: dict[str, str] = {
     EmpStatus.permanent_count_dedup: EmpStatus.permanent_count_clean,
@@ -24,6 +30,11 @@ RAW_COUNT_COLUMNS = [
     EmpStatus.other_count,
 ]
 CLEAN_COUNT_COLUMNS = list(DEDUP_TO_CLEAN_COUNT_COLUMNS.values())
+RAW_COUNTS_TOTAL_EXPR = reduce(operator.add, map(pl.col, RAW_COUNT_COLUMNS))
+ORG_MONTH_COLUMNS = [IndCQC.organisation_id, IndCQC.ascwds_workplace_import_date]
+WORKPLACE_MONTH_COLUMNS = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
+MINIMUM_STAFF = 10  # per org-month and per workplace-month
+MINIMUM_REPORTED_MONTHS = 4
 
 
 def deduplicate_employment_status_counts(lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -116,6 +127,33 @@ def create_employment_status_pct_columns(lf: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
+def null_emp_status_counts_and_update_rule(
+    lf: pl.LazyFrame, flagged: pl.Expr, rule: str
+) -> pl.LazyFrame:
+    """
+    Nulls the _clean counts where `flagged` and sets
+    ascwds_emp_stat_filtering_rule to `rule` where still 'populated'.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+        flagged (pl.Expr): Boolean expression, true for rows to null.
+        rule (str): EmploymentStatusFilteringRule value to record.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated.
+    """
+    lf = cleaningUtils.null_columns_where(lf, flagged, CLEAN_COUNT_COLUMNS)
+    return filtering_utils.update_filtering_rule(
+        lf,
+        EmpStatus.filtering_rule,
+        EmpStatus.permanent_count_clean,
+        EmploymentStatusFilteringRule.populated,
+        rule,
+        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
+    )
+
+
 def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Nulls an org's _clean counts where its staff total is 10 or more and
@@ -135,59 +173,186 @@ def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
             flagged orgs.
     """
-    maximum_org_ratio = 0.05
-    minimum_org_staff = 10
+    minimum_org_ratio = 0.05
 
-    lf = cleaningUtils.null_columns_where_group_share_too_low(
-        lf,
-        partition_by_columns=[
-            IndCQC.organisation_id,
-            IndCQC.ascwds_workplace_import_date,
-        ],
-        total_columns=RAW_COUNT_COLUMNS,
-        share_columns=[EmpStatus.permanent_count, EmpStatus.temporary_count],
-        columns_to_null=CLEAN_COUNT_COLUMNS,
-        maximum_share=maximum_org_ratio,
-        minimum_total=minimum_org_staff,
+    org_staff, org_ratio = cleaningUtils.group_total_and_ratio_exprs(
+        pl.col(EmpStatus.permanent_count) + pl.col(EmpStatus.temporary_count),
+        RAW_COUNTS_TOTAL_EXPR,
+        ORG_MONTH_COLUMNS,
     )
-    return filtering_utils.update_filtering_rule(
+    return null_emp_status_counts_and_update_rule(
         lf,
-        EmpStatus.filtering_rule,
-        EmpStatus.permanent_count_clean,
-        EmploymentStatusFilteringRule.populated,
+        (org_staff >= MINIMUM_STAFF) & (org_ratio <= minimum_org_ratio),
         EmploymentStatusFilteringRule.org_level_low_permanent_temporary_ratio,
-        categorical_type=CatColType.EmploymentStatusFilteringRuleCatType,
     )
 
 
-def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+def null_counts_for_high_org_other_share(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
-    Adds each workplace-month's employees share, and its workplace's
-    submission count, median share and the share minus that median.
+    Nulls the _clean counts of an org's non-Shared-Lives workplaces where "other"
+    is 50% or more of their staff and the org has 10 or more, and updates
+    ascwds_emp_stat_filtering_rule where still 'populated'.
 
-    Share is (permanent + temporary) / all five _clean counts, summed across
-    job roles, so the median takes one value per month. Months with null or all-zero
-    _clean counts aren't reported and get null in all four new columns.
+    "Other" is often used for staff who should be recorded as permanent or
+    temporary (e.g. zero-hours workers), which makes the employee share far too
+    low. Shared Lives services legitimately use many self-employed workers
+    recorded as "other", so those workplaces are left out of the org total and
+    never nulled. An org made up only of Shared Lives is never flagged, and a
+    mixed org is judged on its other workplaces only. Workplaces with no
+    services_offered are not treated as Shared Lives.
 
-    Shares are built on a one-row-per-workplace-month frame and joined back,
-    which peaked lower on memory than `.over()` on the wide frame.
+    Uses raw counts, not _clean: dedup nulls unchanged workplaces, which would
+    drop them from the org total.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the raw and _clean counts,
+            services_offered and ascwds_emp_stat_filtering_rule.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged orgs.
+    """
+    other_share_cutoff = 0.5
+
+    is_shared_lives = (
+        pl.col(IndCQC.services_offered)
+        .list.contains(Services.shared_lives)
+        .fill_null(False)
+    )
+    org_staff, other_share = cleaningUtils.group_total_and_ratio_exprs(
+        pl.when(~is_shared_lives).then(pl.col(EmpStatus.other_count)),
+        pl.when(~is_shared_lives).then(RAW_COUNTS_TOTAL_EXPR),
+        ORG_MONTH_COLUMNS,
+    )
+    return null_emp_status_counts_and_update_rule(
+        lf,
+        (org_staff >= MINIMUM_STAFF)
+        & (other_share >= other_share_cutoff)
+        & ~is_shared_lives,
+        EmploymentStatusFilteringRule.org_level_high_other_share,
+    )
+
+
+def null_counts_for_workplaces_with_unstable_employee_share(
+    lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
+) -> pl.LazyFrame:
+    """
+    Nulls all _clean counts for workplaces with unstable employee share, and
+    updates ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    A workplace is flagged with a minimum number of reported months, where a
+    minimum share of them are well below the workplace's median employees
+    share. Months count
+    once per workplace, not per job role row. Flagged workplaces are found on the
+    one-row-per-workplace-month frame and joined back.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+        workplace_month_lf (pl.LazyFrame): calculate_workplace_month_employee_share
+            output for lf.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged workplaces.
+    """
+    minimum_low_month_share = 0.4
+    maximum_gap = -0.4
+    unstable = "is_unstable"
+    low_month_share = "low_month_share"
+
+    unstable_workplaces_lf = (
+        workplace_month_lf.group_by(IndCQC.location_id)
+        .agg(
+            pl.col(EmpStatus.submission_count).first(),
+            (pl.col(EmpStatus.employees_pct_minus_median).round(2) <= maximum_gap)
+            .mean()
+            .alias(low_month_share),
+        )
+        .filter(
+            (pl.col(EmpStatus.submission_count) >= MINIMUM_REPORTED_MONTHS)
+            & (pl.col(low_month_share) >= minimum_low_month_share)
+        )
+        .select(IndCQC.location_id, pl.lit(True).alias(unstable))
+    )
+
+    lf = lf.join(unstable_workplaces_lf, on=IndCQC.location_id, how="left")
+    lf = null_emp_status_counts_and_update_rule(
+        lf,
+        pl.col(unstable),
+        EmploymentStatusFilteringRule.workplace_level_unstable_employee_share,
+    )
+    return lf.drop(unstable)
+
+
+def null_counts_for_low_employee_share_months(
+    lf: pl.LazyFrame, workplace_month_lf: pl.LazyFrame
+) -> pl.LazyFrame:
+    """
+    Nulls the _clean counts of a workplace-month with 10 or more staff whose
+    employees share is 50 or more percentage points below its workplace's
+    median, and updates ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    Only workplaces with 4 or more reported months are considered. Staff and
+    share are per workplace-month, not per job role row. Flagged months are
+    found on the one-row-per-workplace-month frame and joined back.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts and
+            ascwds_emp_stat_filtering_rule.
+        workplace_month_lf (pl.LazyFrame): calculate_workplace_month_employee_share
+            output for lf.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged workplace-months.
+    """
+    maximum_gap = -0.5
+    outlier = "is_outlier"
+
+    outlier_months_lf = workplace_month_lf.filter(
+        (pl.col(EmpStatus.submission_count) >= MINIMUM_REPORTED_MONTHS)
+        & (pl.col(EmpStatus.staff_total_clean) >= MINIMUM_STAFF)
+        & (pl.col(EmpStatus.employees_pct_minus_median).round(2) <= maximum_gap)
+    ).select(*WORKPLACE_MONTH_COLUMNS, pl.lit(True).alias(outlier))
+
+    lf = lf.join(outlier_months_lf, on=WORKPLACE_MONTH_COLUMNS, how="left")
+    lf = null_emp_status_counts_and_update_rule(
+        lf,
+        pl.col(outlier),
+        EmploymentStatusFilteringRule.workplace_month_level_outlier_employee_share,
+    )
+    return lf.drop(outlier)
+
+
+def calculate_workplace_month_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Calculates each reported workplace-month's staff count, employees share, and
+    its workplace's submission count, median share and the share minus that
+    median.
+
+    Staff is all five _clean counts and share is (permanent + temporary) / staff,
+    summed across job roles, so the median takes one value per month. Months with
+    null or all-zero _clean counts aren't reported and are left out.
+
+    Aggregates to one row per workplace-month before the `.over()` calls, so
+    they run on a small frame.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts, one row per
             workplace-month and job role.
 
     Returns:
-        pl.LazyFrame: lf with ascwds_emp_stat_employees_pct and its
-            ascwds_emp_stat_submission_count, _median and _minus_median (negative
-            below the median) added.
+        pl.LazyFrame: one row per reported workplace-month with
+            ascwds_emp_stat_staff_total_clean, _employees_pct, _submission_count,
+            _employees_pct_median and _employees_pct_minus_median (negative
+            below the median).
     """
-    workplace_month_keys = [IndCQC.location_id, IndCQC.ascwds_workplace_import_date]
     employees = "employees"
-    total = "total"
 
     employees_pct_lf = (
         lf.filter(pl.col(EmpStatus.permanent_count_clean).is_not_null())
-        .group_by(workplace_month_keys)
+        .group_by(WORKPLACE_MONTH_COLUMNS)
         .agg(
             (
                 pl.col(EmpStatus.permanent_count_clean)
@@ -195,14 +360,18 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
             )
             .sum()
             .alias(employees),
-            pl.sum_horizontal(CLEAN_COUNT_COLUMNS).sum().alias(total),
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS)
+            .sum()
+            .alias(EmpStatus.staff_total_clean),
         )
-        .filter(pl.col(total) > 0)
+        .filter(pl.col(EmpStatus.staff_total_clean) > 0)
         .select(
-            *workplace_month_keys,
-            (pl.col(employees).cast(pl.Float32) / pl.col(total).cast(pl.Float32)).alias(
-                EmpStatus.employees_pct
-            ),
+            *WORKPLACE_MONTH_COLUMNS,
+            EmpStatus.staff_total_clean,
+            (
+                pl.col(employees).cast(pl.Float32)
+                / pl.col(EmpStatus.staff_total_clean).cast(pl.Float32)
+            ).alias(EmpStatus.employees_pct),
         )
         .with_columns(
             pl.col(EmpStatus.employees_pct)
@@ -221,4 +390,4 @@ def add_workplace_median_employee_share(lf: pl.LazyFrame) -> pl.LazyFrame:
         )
     )
 
-    return lf.join(employees_pct_lf, on=workplace_month_keys, how="left")
+    return employees_pct_lf

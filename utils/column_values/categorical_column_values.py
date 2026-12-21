@@ -613,6 +613,13 @@ class EmploymentStatusFilteringRule(ColumnValues):
     org_level_low_permanent_temporary_ratio: str = (
         "org_level_low_permanent_temporary_ratio"
     )
+    org_level_high_other_share: str = "org_level_high_other_share"
+    workplace_level_unstable_employee_share: str = (
+        "workplace_level_unstable_employee_share"
+    )
+    workplace_month_level_outlier_employee_share: str = (
+        "workplace_month_level_outlier_employee_share"
+    )
 
 
 @dataclass

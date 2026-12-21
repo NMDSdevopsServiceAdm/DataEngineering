@@ -133,6 +133,32 @@ class TestWriteReportsSummaryHtml:
         assert "&lt;svg" not in body
 
 
+class TestWriteReportsUnevaluatedSteps:
+    @pytest.mark.parametrize(
+        "expr",
+        [
+            pytest.param(pl.col("name").cast(pl.Int64) > 0, id="cast_fails_on_data"),
+            pytest.param(pl.col("missing") > 0, id="column_missing"),
+            pytest.param(pl.col("someId") + 1, id="result_not_boolean"),
+        ],
+    )
+    @patch("boto3.client", autospec=True)
+    def test_raises_after_writing_report_when_a_step_cannot_be_evaluated(
+        self, mock_s3_client, expr
+    ):
+        df = pl.DataFrame({"someId": [1, 2], "name": ["a", "b"]})
+        validation = (
+            pb.Validate(df, thresholds=pb.Thresholds(error=1))
+            .col_vals_expr(expr)
+            .interrogate()
+        )
+
+        with pytest.raises(AssertionError, match=r"could not be evaluated: \[1\]"):
+            vl.write_reports(validation, "bucket", "reports")
+
+        mock_s3_client.return_value.put_object.assert_called_once()
+
+
 class TestReportOnFail(TestValidate):
     @patch("polars_utils.utils.write_to_parquet", autospec=True)
     @patch("pointblank.Validate")

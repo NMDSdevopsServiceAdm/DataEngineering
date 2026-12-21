@@ -1,7 +1,7 @@
 import json
-import unittest
+from collections import Counter
 from datetime import date
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 import polars as pl
 import polars.testing as pl_testing
@@ -25,56 +25,69 @@ from utils.column_values.categorical_column_values import (
 PATCH_PATH = "projects._03_independent_cqc._01_filled_posts._06_job_role_estimates.fargate.validate_04_estimates"
 
 
-class ValidateJobRoleEstimatesTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.index_schema = {
-            IndCqcColumns.id_per_locationid_import_date: pl.UInt32,
-            IndCqcColumns.id_per_locationid_import_date_job_role: pl.String,
-            IndCqcColumns.location_id: CategoricalColumnTypes.LocationCatType,
-            IndCqcColumns.cqc_location_import_date: pl.Date,
-            IndCqcColumns.main_job_role_clean_labelled: CategoricalColumnTypes.JobRoleCatType,
-        }
+INDEX_SCHEMA = {
+    IndCqcColumns.id_per_locationid_import_date: pl.UInt32,
+    IndCqcColumns.id_per_locationid_import_date_job_role: pl.String,
+    IndCqcColumns.location_id: CategoricalColumnTypes.LocationCatType,
+    IndCqcColumns.cqc_location_import_date: pl.Date,
+    IndCqcColumns.main_job_role_clean_labelled: CategoricalColumnTypes.JobRoleCatType,
+}
 
-        source_schema = {
-            IndCqcColumns.id_per_locationid_import_date_job_role: pl.String,
-            IndCqcColumns.location_id: CategoricalColumnTypes.LocationCatType,
-            IndCqcColumns.cqc_location_import_date: pl.Date,
-            IndCqcColumns.estimate_filled_posts: pl.Float32,
-            IndCqcColumns.primary_service_type: CategoricalColumnTypes.PrimaryServiceEnumType,
-            IndCqcColumns.id_per_locationid_import_date: pl.UInt32,
-            IndCqcColumns.main_job_role_clean_labelled: CategoricalColumnTypes.JobRoleCatType,
-            IndCqcColumns.ascwds_job_role_counts: pl.Int16,
-            IndCqcColumns.job_role_filtering_rule: CategoricalColumnTypes.JobRoleFilteringRuleCatType,
-            IndCqcColumns.ascwds_job_role_ratios: pl.Float32,
-            IndCqcColumns.imputed_ascwds_job_role_ratios: pl.Float32,
-            IndCqcColumns.imputed_ascwds_job_role_counts: pl.Float32,
-            IndCqcColumns.estimate_filled_posts_size_group: pl.String,
-            IndCqcColumns.ascwds_job_role_rolling_ratio: pl.Float32,
-            IndCqcColumns.ascwds_job_role_ratios_merged: pl.Float32,
-            IndCqcColumns.ascwds_job_role_ratios_merged_source: pl.String,
-            IndCqcColumns.estimate_filled_posts_by_job_role_unadjusted: pl.Float32,
-            IndCqcColumns.estimate_filled_posts_by_job_role_pre_reallocation: pl.Float32,
-            IndCqcColumns.estimate_filled_posts_by_job_role: pl.Float32,
-            IndCqcColumns.difference_between_estimate_filled_posts_and_summed_job_roles: pl.Float32,
-            IndCqcColumns.main_job_group_labelled: pl.String,
-            PartitionKeys.year: pl.String,
-        }
-        source_rows = [
-            ("1", "1-001", date(2026, 1, 1), 100.0, PrimaryServiceType.non_residential, 1, MainJobRoleLabels.care_worker,    40, "Rule", 0.1, 0.1, 10.0, "size", 0.1, 0.1, "source", 10.0, 10.0, 10.0, 10.0, JobGroupLabels.direct_care, "2026"),
-            ("2", "1-002", date(2026, 1, 1), 100.0, PrimaryServiceType.non_residential, 1, MainJobRoleLabels.support_worker, 30, "Rule", 0.1, 0.1, 10.0, "size", 0.1, 0.1, "source", 10.0, 10.0, 10.0, 10.0, JobGroupLabels.direct_care, "2026"),
-        ]  # fmt: skip
-        self.source_lf = pl.DataFrame(source_rows, source_schema, orient="row")
+SOURCE_SCHEMA = {
+    IndCqcColumns.id_per_locationid_import_date_job_role: pl.String,
+    IndCqcColumns.location_id: CategoricalColumnTypes.LocationCatType,
+    IndCqcColumns.cqc_location_import_date: pl.Date,
+    IndCqcColumns.estimate_filled_posts: pl.Float32,
+    IndCqcColumns.primary_service_type: CategoricalColumnTypes.PrimaryServiceEnumType,
+    IndCqcColumns.id_per_locationid_import_date: pl.UInt32,
+    IndCqcColumns.main_job_role_clean_labelled: CategoricalColumnTypes.JobRoleCatType,
+    IndCqcColumns.ascwds_job_role_counts: pl.Int16,
+    IndCqcColumns.job_role_filtering_rule: CategoricalColumnTypes.JobRoleFilteringRuleCatType,
+    IndCqcColumns.ascwds_job_role_ratios: pl.Float32,
+    IndCqcColumns.imputed_ascwds_job_role_ratios: pl.Float32,
+    IndCqcColumns.imputed_ascwds_job_role_counts: pl.Float32,
+    IndCqcColumns.estimate_filled_posts_size_group: pl.String,
+    IndCqcColumns.ascwds_job_role_rolling_ratio: pl.Float32,
+    IndCqcColumns.ascwds_job_role_ratios_merged: pl.Float32,
+    IndCqcColumns.ascwds_job_role_ratios_merged_source: pl.String,
+    IndCqcColumns.estimate_filled_posts_by_job_role_unadjusted: pl.Float32,
+    IndCqcColumns.estimate_filled_posts_by_job_role_pre_reallocation: pl.Float32,
+    IndCqcColumns.estimate_filled_posts_by_job_role: pl.Float32,
+    IndCqcColumns.difference_between_estimate_filled_posts_and_summed_job_roles: pl.Float32,
+    IndCqcColumns.main_job_group_labelled: pl.String,
+    PartitionKeys.year: pl.String,
+}
 
-        compare_schema = {
-            IndCqcColumns.location_id: pl.String,
-            IndCqcColumns.cqc_location_import_date: pl.Date,
-        }
-        compare_rows = [
-            ("1-001", date(2026, 1, 1)),
-            ("1-002", date(2026, 1, 1)),
-        ]
-        self.compare_lf = pl.DataFrame(compare_rows, compare_schema, orient="row")
+SOURCE_ROWS = [
+    ("1", "1-001", date(2026, 1, 1), 100.0, PrimaryServiceType.non_residential, 1, MainJobRoleLabels.care_worker,    40, "Rule", 0.1, 0.1, 10.0, "size", 0.1, 0.1, "source", 10.0, 10.0, 10.0, 10.0, JobGroupLabels.direct_care, "2026"),
+    ("2", "1-002", date(2026, 1, 1), 100.0, PrimaryServiceType.non_residential, 1, MainJobRoleLabels.support_worker, 30, "Rule", 0.1, 0.1, 10.0, "size", 0.1, 0.1, "source", 10.0, 10.0, 10.0, 10.0, JobGroupLabels.direct_care, "2026"),
+]  # fmt: skip
 
+COMPARE_SCHEMA = {
+    IndCqcColumns.location_id: pl.String,
+    IndCqcColumns.cqc_location_import_date: pl.Date,
+}
+
+
+@pytest.fixture
+def source_lf() -> pl.LazyFrame:
+    return pl.LazyFrame(SOURCE_ROWS, SOURCE_SCHEMA, orient="row")
+
+
+@pytest.fixture
+def compare_lf() -> pl.LazyFrame:
+    rows = [("1-001", date(2026, 1, 1)), ("1-002", date(2026, 1, 1))]
+    return pl.LazyFrame(rows, COMPARE_SCHEMA, orient="row")
+
+
+def reported_assertion_types(mock_write_reports: Mock) -> Counter[str]:
+    validation = mock_write_reports.call_args[0][0]
+    return Counter(
+        step["assertion_type"] for step in json.loads(validation.get_json_report())
+    )
+
+
+class TestMain:
     @patch(f"{PATCH_PATH}.other_validation")
     @patch(f"{PATCH_PATH}.index_validation")
     def test_main_has_expected_calls(
@@ -87,83 +100,153 @@ class ValidateJobRoleEstimatesTests(unittest.TestCase):
         mock_index_validation.assert_called_once()
         mock_other_validation.assert_called_once()
 
+
+class TestIndexValidation:
     @patch(f"{PATCH_PATH}.vl.write_reports")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_index_validation_runs(
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_scans_only_index_columns(
         self,
-        mock_read_parquet: Mock,
+        mock_scan_parquet: Mock,
         mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
     ):
-        mock_read_parquet.side_effect = [self.source_lf, self.compare_lf]
+        mock_scan_parquet.return_value = source_lf
+
         job.index_validation("bucket", "my/source/", "my/reports/")
 
-        mock_read_parquet.assert_called_once_with(
+        mock_scan_parquet.assert_called_once_with(
             source="s3://bucket/my/source/",
-            selected_columns=list(self.index_schema.keys()),
+            selected_columns=list(INDEX_SCHEMA.keys()),
         )
-        mock_write_reports.assert_called_once()
-
-        validation_arg = mock_write_reports.call_args[0][0]
-        report_json = json.loads(validation_arg.get_json_report())
-
-        assertion_types_present = {item["assertion_type"] for item in report_json}
-
-        expected_assertions = {
-            "rows_distinct",
-            "col_vals_expr",
-        }
-
-        for assertion in expected_assertions:
-            self.assertIn(
-                assertion,
-                assertion_types_present,
-                f"{assertion} not found in validation report",
-            )
 
     @patch(f"{PATCH_PATH}.vl.write_reports")
-    @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_other_validation_runs(
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_validates_a_lazy_source(
         self,
-        mock_read_parquet: Mock,
+        mock_scan_parquet: Mock,
         mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
     ):
-        mock_read_parquet.side_effect = [self.source_lf, self.compare_lf]
-        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+        mock_scan_parquet.return_value = source_lf
 
-        self.assertEqual(mock_read_parquet.call_count, 2)
-        mock_read_parquet.assert_any_call(
-            source="s3://bucket/my/source/",
-            selected_columns=list(self.source_lf.collect_schema().keys()),
-        )
-        mock_read_parquet.assert_any_call(
-            source="s3://bucket/my/compare/",
-            selected_columns=list(self.compare_lf.collect_schema().keys()),
-        )
+        job.index_validation("bucket", "my/source/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        assert isinstance(validation.data, pl.LazyFrame)
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_writes_report_with_expected_steps(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.return_value = source_lf
+
+        job.index_validation("bucket", "my/source/", "my/reports/")
+
         mock_write_reports.assert_called_once()
-
-        validation_arg = mock_write_reports.call_args[0][0]
-        report_json = json.loads(validation_arg.get_json_report())
-
-        assertion_types_present = {item["assertion_type"] for item in report_json}
-
-        expected_assertions = {
-            "col_schema_match",
-            "row_count_match",
-            "col_vals_not_null",
-            "col_vals_expr",
-            "col_vals_in_set",
-            "specially",
-            "col_vals_gt",
-            "col_vals_ge",
-            "col_vals_between",
+        assert reported_assertion_types(mock_write_reports) == {
+            "rows_distinct": 2,
+            "col_vals_expr": 1,
         }
 
-        for assertion in expected_assertions:
-            self.assertIn(
-                assertion,
-                assertion_types_present,
-                f"{assertion} not found in validation report",
-            )
+
+class TestOtherValidation:
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_scans_source_columns_and_whole_compare_dataset(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+        compare_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        assert mock_scan_parquet.call_args_list == [
+            call(
+                source="s3://bucket/my/source/",
+                selected_columns=list(SOURCE_SCHEMA.keys()),
+            ),
+            call(source="s3://bucket/my/compare/"),
+        ]
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_validates_a_lazy_source(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+        compare_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        assert isinstance(validation.data, pl.LazyFrame)
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_writes_report_with_expected_steps(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+        compare_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        mock_write_reports.assert_called_once()
+        assert reported_assertion_types(mock_write_reports) == {
+            "col_schema_match": 1,
+            "row_count_match": 1,
+            "col_vals_not_null": 16,
+            "col_vals_in_set": 4,
+            "specially": 6,
+            "col_vals_gt": 1,
+            "col_vals_ge": 7,
+            "col_vals_between": 4,
+            "col_vals_expr": 9,
+        }
+
+    @pytest.mark.parametrize(
+        "compare_row_count, row_count_passes",
+        [
+            pytest.param(2, True, id="matching_row_count"),
+            pytest.param(3, False, id="different_row_count"),
+        ],
+    )
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_row_count_step_compares_source_to_compare_dataset(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        compare_row_count: int,
+        row_count_passes: bool,
+        source_lf: pl.LazyFrame,
+    ):
+        rows = [("1-001", date(2026, 1, 1))] * compare_row_count
+        compare_lf = pl.LazyFrame(rows, COMPARE_SCHEMA, orient="row")
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        row_count_step = next(
+            step
+            for step in validation.validation_info
+            if step.assertion_type == "row_count_match"
+        )
+        assert row_count_step.all_passed is row_count_passes
 
 
 class TestEstimatesPercentageExpressions:

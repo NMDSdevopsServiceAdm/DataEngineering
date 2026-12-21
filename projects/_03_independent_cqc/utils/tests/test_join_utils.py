@@ -135,7 +135,9 @@ class TestJoinDataIntoCqcLf:
             orient="row",
         ).select(returned_lf.collect_schema().names())
 
-        pl_testing.assert_frame_equal(returned_lf, expected_merged_lf)
+        pl_testing.assert_frame_equal(
+            returned_lf, expected_merged_lf, check_row_order=False
+        )
 
     def test_returns_expected_data_when_care_home_column_is_required(self):
         cqc_lf = pl.LazyFrame(
@@ -163,4 +165,6 @@ class TestJoinDataIntoCqcLf:
             orient="row",
         ).select(returned_lf.collect_schema().names())
 
-        pl_testing.assert_frame_equal(returned_lf, expected_merged_lf)
+        pl_testing.assert_frame_equal(
+            returned_lf, expected_merged_lf, check_row_order=False
+        )

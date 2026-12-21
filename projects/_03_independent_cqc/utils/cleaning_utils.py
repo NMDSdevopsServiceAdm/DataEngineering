@@ -1,6 +1,3 @@
-import operator
-from functools import reduce
-
 import polars as pl
 
 from polars_utils.cleaning_utils import remove_repeated_values_over_time
@@ -213,69 +210,68 @@ def percentage_share_horizontal(
     return lf
 
 
-def null_columns_where_group_share_too_low(
-    lf: pl.LazyFrame,
+def group_total_and_ratio_exprs(
+    row_numerator: pl.Expr,
+    row_total: pl.Expr,
     partition_by_columns: list[str],
-    total_columns: list[str],
-    share_columns: list[str],
-    columns_to_null: list[str],
-    maximum_share: float,
-    minimum_total: float | None = None,
-) -> pl.LazyFrame:
+) -> tuple[pl.Expr, pl.Expr]:
     """
-    Nulls `columns_to_null` for every row in a group where `share_columns` make
-    up at most `maximum_share` of the group's total, and the total is at least
-    `minimum_total` (if given).
+    Builds expressions for a group's total and ratio.
 
-    Per group, sums `total_columns` across all rows for the total and
-    `share_columns` for the numerator. The decision is broadcast to every row of
-    the group with `.over()` rather than a group_by + join, which costs more
-    peak memory.
+    The group total is the sum of `row_total` over the group. The group ratio is
+    the sum of `row_numerator` over the group divided by that total. Each
+    expression repeats its group's value on every row in the group, so it can be
+    compared against a threshold row by row.
 
-    A row's total is null if any of `total_columns` is null, so such rows drop
-    out of the group sums instead of counting as zero. Rows with a null
-    partition column are never flagged, so unrelated null-keyed rows aren't
-    pooled.
+    Uses `.over()` rather than a group_by + join, which costs more peak memory. A
+    null row value drops out of the group sums instead of counting as zero. Both
+    expressions are null where any partition column is null, so unrelated
+    null-keyed rows aren't pooled.
 
     Args:
-        lf (pl.LazyFrame): The LazyFrame to clean.
+        row_numerator (pl.Expr): Per-row numerator.
+        row_total (pl.Expr): Per-row denominator.
         partition_by_columns (list[str]): Columns defining a group.
-        total_columns (list[str]): Columns summed for the group total. Must
-            include `share_columns`.
-        share_columns (list[str]): Columns summed for the numerator.
-        columns_to_null (list[str]): Columns to null for flagged groups.
-        maximum_share (float): Largest numerator / total share that is nulled.
-        minimum_total (float | None): Smallest group total that is nulled. No
-            minimum if None.
 
     Returns:
-        pl.LazyFrame: The input LazyFrame with `columns_to_null` nulled for
-            flagged groups.
-
-    Raises:
-        ValueError: If `share_columns` isn't a subset of `total_columns`.
+        tuple[pl.Expr, pl.Expr]: Group total and group ratio, each repeated on
+            every row of its group.
     """
-    if not set(share_columns) <= set(total_columns):
-        raise ValueError("share_columns must be a subset of total_columns")
-
-    flag_column = "_share_too_low"
-
-    group_total = reduce(operator.add, map(pl.col, total_columns)).sum()
-    group_share_total = reduce(operator.add, map(pl.col, share_columns)).sum()
     partition_is_not_null = pl.all_horizontal(
         [pl.col(c).is_not_null() for c in partition_by_columns]
     )
-
-    group_total_over = group_total.over(partition_by_columns)
-    share_too_low = partition_is_not_null & (
-        group_share_total.over(partition_by_columns) / group_total_over <= maximum_share
+    group_total = pl.when(partition_is_not_null).then(
+        row_total.sum().over(partition_by_columns)
     )
-    if minimum_total is not None:
-        share_too_low = share_too_low & (group_total_over >= minimum_total)
+    group_ratio = (
+        pl.when(partition_is_not_null).then(
+            row_numerator.sum().over(partition_by_columns)
+        )
+        / group_total
+    )
+    return group_total, group_ratio
 
-    # Computed once into a flag column, so each `when` below reads it rather than
-    # re-evaluating the window expressions for every column.
-    lf = lf.with_columns(share_too_low.alias(flag_column))
+
+def null_columns_where(
+    lf: pl.LazyFrame, flag: pl.Expr, columns_to_null: list[str]
+) -> pl.LazyFrame:
+    """
+    Nulls `columns_to_null` in rows where `flag` is true.
+
+    `flag` is computed once into a temporary column so window expressions in it
+    aren't re-evaluated for every column.
+
+    Args:
+        lf (pl.LazyFrame): The LazyFrame to clean.
+        flag (pl.Expr): Boolean expression. Null counts as false.
+        columns_to_null (list[str]): Columns to null for flagged rows.
+
+    Returns:
+        pl.LazyFrame: The input LazyFrame with `columns_to_null` nulled for
+            flagged rows.
+    """
+    flag_column = "_null_flag"
+    lf = lf.with_columns(flag.alias(flag_column))
     lf = lf.with_columns(
         [
             pl.when(pl.col(flag_column)).then(None).otherwise(pl.col(c)).alias(c)

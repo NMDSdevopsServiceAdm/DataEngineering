@@ -6,19 +6,26 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Added a function to Employment Status clean utils that adds each workplace's median employees share and each month's gap from it, ready for the scatty and outlier rules (not yet wired in).
+- Added a rule to Employment Status cleaning that nulls counts for organisations where "other" is 50% or more of staff (excluding Shared Lives workplaces).
+- Added a rule to Employment Status cleaning that nulls counts for workplaces with unstable employee share, using each workplace's median employees share.
+- Added a rule to Employment Status cleaning that nulls counts for a single workplace-month with 10 or more staff whose employees share is 50 or more percentage points below its workplace's median.
 
 
 ### Changed
+- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, replacing the deprecated `cut` with `bin_intervals` and making tests independent of join row order.
+- Validation reports now fail the task when a pointblank step cannot be evaluated, instead of passing it silently.
+- Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed committed SageMaker notebooks and their tests; the sagemaker skill is now general guidance.
 
 
 ### Improved
 - Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates jobs; each column is now cast once, in the clean job that creates it.
 - Cast number of beds, worker records, job role counts and care home status count to Int16 where they are created. Grouped providers and archived job role metadata history need a one-off migration to the new types.
+- Job role estimate validations now scan data lazily instead of loading the whole table.
 
 
 ### Fixed
+- Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 
 
 ## [v2026.11.0] - 15/12/2026
@@ -59,6 +66,9 @@ All notable changes to this project will be documented in this file.
 - Added an `age_clean` column to the Hackathon Worker Turnover job, nulling ages of 80 or more and ages 3 or more years from the worker's median implied birth year; ages are imputed from it.
 
 ### Changed
+- Upgraded Python from 3.11 to 3.15, with the dependency pins it needs (numpy, pandas, pyarrow, scikit-learn, pyyaml).
+- Upgraded Polars to 2.2.0, pointblank to 1.4.0 and great-tables to 1.3.0, keeping rounding half away from zero and making tests independent of join row order.
+- Upgraded the AWS Terraform provider to `~> 6.58.0` and the error notification Lambda to the `python3.15` runtime.
 - Removed the unused imputed_pir_filled_posts_model column, its imputation and validation from the Independent CQC pipeline.
 - Recoded ASC-WDS workplace starters, leavers and vacancies job role values of -1 or null to 0 where the matching total is 0 or more.
 - Standardised CQC rating labels in Flatten CQC Ratings, nulled "Regulations met" and "Not all regulations met", and raised an error before writing if any rating is unknown.

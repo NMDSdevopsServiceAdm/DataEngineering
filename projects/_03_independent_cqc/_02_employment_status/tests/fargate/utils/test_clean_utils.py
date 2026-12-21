@@ -34,6 +34,8 @@ def _schema_overrides(data: dict) -> dict:
         column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS if column in data
     }
     overrides.update({column: pl.Float32 for column in PCT_COLUMNS if column in data})
+    if IndCQC.services_offered in data:
+        overrides[IndCQC.services_offered] = pl.List(pl.String)
     return overrides
 
 
@@ -167,6 +169,28 @@ class TestNullCountsForLowOrgRatio:
         )
 
 
+class TestNullCountsForHighOrgOtherShare:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_high_org_other_share_test_cases
+        ],
+    )
+    def test_nulls_clean_counts_only_where_org_other_share_is_too_high(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_high_org_other_share(test_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
 class TestDedupThenRatioRules:
     SECOND_IMPORT_DATE = date(2024, 2, 1)
 
@@ -198,33 +222,93 @@ class TestDedupThenRatioRules:
         )
 
 
-class TestAddWorkplaceMedianEmployeeShare:
+class TestNullCountsForWorkplacesWithUnstableEmployeeShare:
     @pytest.mark.parametrize(
         "case",
         [
             pytest.param(case, id=case.id)
-            for case in Data.add_workplace_median_employee_share_test_cases
+            for case in Data.null_counts_for_workplaces_with_unstable_employee_share_test_cases
         ],
     )
-    def test_adds_share_median_and_gap(self, case):
-        schema_overrides = {
-            **{column: pl.Int64 for column in job.CLEAN_COUNT_COLUMNS},
-            EmpStatus.employees_pct: pl.Float32,
-            EmpStatus.submission_count: pl.UInt32,
-            EmpStatus.employees_pct_median: pl.Float32,
-            EmpStatus.employees_pct_minus_median: pl.Float32,
-        }
-        expected_lf = pl.LazyFrame(
-            case.expected_data, schema_overrides=schema_overrides
-        )
-        input_lf = expected_lf.drop(
-            EmpStatus.employees_pct,
-            EmpStatus.submission_count,
-            EmpStatus.employees_pct_median,
-            EmpStatus.employees_pct_minus_median,
+    def test_nulls_whole_history_only_for_unstable_workplaces(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        workplace_month_lf = job.calculate_workplace_month_employee_share(test_lf)
+
+        returned_lf = job.null_counts_for_workplaces_with_unstable_employee_share(
+            test_lf, workplace_month_lf
         )
 
-        returned_lf = job.add_workplace_median_employee_share(input_lf)
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
+class TestNullCountsForLowEmployeeShareMonths:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_low_employee_share_months_test_cases
+        ],
+    )
+    def test_nulls_only_outlier_months(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_low_employee_share_months(
+            test_lf, job.calculate_workplace_month_employee_share(test_lf)
+        )
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+    def test_keeps_rule_of_month_already_nulled_by_earlier_rule(self):
+        history_lf = job.calculate_workplace_month_employee_share(
+            build_input_lf(Data.outlier_month_already_nulled_history_input)
+        )
+        test_lf = build_input_lf(Data.outlier_month_already_nulled_data)
+        expected_lf = build_expected_lf(Data.outlier_month_already_nulled_data)
+
+        returned_lf = job.null_counts_for_low_employee_share_months(test_lf, history_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
+class TestCalculateWorkplaceMonthEmployeeShare:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.calculate_workplace_month_employee_share_test_cases
+        ],
+    )
+    def test_returns_share_median_and_gap_for_each_reported_month(self, case):
+        input_lf = build_input_lf(case.input_data)
+        expected_lf = pl.LazyFrame(
+            case.expected_data,
+            schema_overrides={
+                EmpStatus.employees_pct: pl.Float32,
+                EmpStatus.submission_count: pl.UInt32,
+                EmpStatus.employees_pct_median: pl.Float32,
+                EmpStatus.employees_pct_minus_median: pl.Float32,
+            },
+        )
+
+        returned_lf = job.calculate_workplace_month_employee_share(input_lf)
 
         pl_testing.assert_frame_equal(
             returned_lf,
