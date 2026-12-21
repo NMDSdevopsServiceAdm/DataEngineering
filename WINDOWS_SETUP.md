@@ -319,3 +319,19 @@ $Env:AWS_PROFILE="non-prod"
 ```
 terraform init -backend-config="../non_prod_local.s3.tfbackend"
 ```
+
+
+### GitHub CLI (gh) install
+1. Download `GitHub CLI 2.XXX.0 windows amd64` from [Releases · cli/cli](https://github.com/cli/cli/releases)
+
+2. Extract it somewhere in your user profile, e.g. `C:\Users\_your_name_\github\`
+
+3. Type `env` into the Windows search bar and select `Edit environment variables`
+
+4. Select `Path` in the top section then `Edit`
+
+5. Add your chosen path including the `bin` folder, e.g. `C:\Users\_your_name_\github\bin`
+
+6. Restart VS Code then run `gh --version` in your terminal to confirm the install
+
+7. Run `gh auth login` once to authenticate
