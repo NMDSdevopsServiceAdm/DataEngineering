@@ -147,7 +147,6 @@ resource "aws_sfn_state_machine" "sf_pipelines" {
     # ecs tasks
     cqc_api_task_arn               = module.cqc-api.task_arn
     ingest_task_arn                = module._01_ingest.task_arn
-    ingest_diagnostics_task_arn    = module._01_ingest_diagnostics.task_arn # THROWAWAY 2593
     sfc_internal_task_arn          = module._02_sfc_internal.task_arn
     independent_cqc_task_arn       = module._03_independent_cqc.task_arn
     independent_cqc_model_task_arn = module._03_independent_cqc_model.task_arn
@@ -158,7 +157,6 @@ resource "aws_sfn_state_machine" "sf_pipelines" {
     # ecs task security groups
     cqc_api_security_group_id               = module.cqc-api.security_group_id
     ingest_security_group_id                = module._01_ingest.security_group_id
-    ingest_diagnostics_security_group_id    = module._01_ingest_diagnostics.security_group_id # THROWAWAY 2593
     sfc_internal_security_group_id          = module._02_sfc_internal.security_group_id
     independent_cqc_security_group_id       = module._03_independent_cqc.security_group_id
     independent_cqc_model_security_group_id = module._03_independent_cqc_model.security_group_id
@@ -317,7 +315,6 @@ resource "aws_iam_policy" "step_function_iam_policy" {
         "Resource" : [
           module.cqc-api.task_arn,
           module._01_ingest.task_arn,
-          module._01_ingest_diagnostics.task_arn, # THROWAWAY 2593
           module._02_sfc_internal.task_arn,
           module._03_independent_cqc.task_arn,
           module._03_independent_cqc_model.task_arn,
@@ -345,8 +342,6 @@ resource "aws_iam_policy" "step_function_iam_policy" {
           module.cqc-api.task_role_arn,
           module._01_ingest.task_exc_role_arn,
           module._01_ingest.task_role_arn,
-          module._01_ingest_diagnostics.task_exc_role_arn, # THROWAWAY 2593
-          module._01_ingest_diagnostics.task_role_arn,     # THROWAWAY 2593
           module._02_sfc_internal.task_exc_role_arn,
           module._02_sfc_internal.task_role_arn,
           module._03_independent_cqc.task_exc_role_arn,

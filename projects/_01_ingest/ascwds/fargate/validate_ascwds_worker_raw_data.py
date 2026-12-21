@@ -21,6 +21,10 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
     value "-1" here, even though new ingestion now hard-fails on it, because
     historical raw data already contains legitimate "-1" rows.
 
+    The source is scanned lazily: eagerly loading it and interrogating the
+    steps over the DataFrame multiplies its memory (OOM on full data). Only
+    the `specially` step loads the table.
+
     Args:
         bucket_name (str): the bucket (name only) in which to source the dataset
             and output the report to (should correspond to workspace / feature
@@ -36,7 +40,7 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
         AWK.main_job_role_id,
         AWK.import_date,
     ]
-    source_df = utils.read_parquet(
+    source_lf = utils.scan_parquet(
         source=f"s3://{bucket_name}/{source_path}", selected_columns=validated_columns
     )
 
@@ -47,7 +51,7 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
 
     validation = (
         pb.Validate(
-            data=source_df,
+            data=source_lf,
             label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,

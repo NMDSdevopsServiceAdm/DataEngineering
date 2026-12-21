@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 - Job role estimate validations now scan data lazily instead of loading the whole table.
+- ASC-WDS worker raw data validation now scans data lazily, fixing an out-of-memory failure when validating the full dataset.
 
 
 ### Fixed
