@@ -1,0 +1,39 @@
+{
+  "Comment": "THROWAWAY (ticket 2593): manual-start only. Runs worker raw validation with RunDiagnostics. Delete before merging.",
+  "StartAt": "Validate Worker Raw Diagnostics",
+  "States": {
+    "Validate Worker Raw Diagnostics": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::ecs:runTask.sync",
+      "Parameters": {
+        "LaunchType": "FARGATE",
+        "Cluster": "${polars_cluster_arn}",
+        "TaskDefinition": "${ingest_diagnostics_task_arn}",
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "Subnets": ${public_subnet_ids},
+            "SecurityGroups": ["${ingest_diagnostics_security_group_id}"],
+            "AssignPublicIp": "ENABLED"
+          }
+        },
+        "Overrides": {
+          "ContainerOverrides": [
+            {
+              "Name": "_01_ingest_diagnostics-container",
+              "Command": [
+                "validate_ascwds_worker_raw_data_prototype.py",
+                "--bucket_name",
+                "${dataset_bucket_name}",
+                "--source_path",
+                "domain=01_ascwds/dataset=worker/",
+                "--reports_path",
+                "domain=01_ascwds/dataset=worker_validation_diagnostics/"
+              ]
+            }
+          ]
+        }
+      },
+      "End": true
+    }
+  }
+}
