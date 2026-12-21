@@ -21,9 +21,8 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
     value "-1" here, even though new ingestion now hard-fails on it, because
     historical raw data already contains legitimate "-1" rows.
 
-    The source is scanned lazily: eagerly loading it and interrogating the
-    steps over the DataFrame multiplies its memory (OOM on full data). Only
-    the `specially` step loads the table.
+    The source is scanned lazily, as interrogating an eager DataFrame
+    multiplies its memory. Only the `specially` step loads the table.
 
     Args:
         bucket_name (str): the bucket (name only) in which to source the dataset
