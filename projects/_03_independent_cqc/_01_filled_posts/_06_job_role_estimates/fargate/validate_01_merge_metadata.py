@@ -58,6 +58,7 @@ VALIDATION_COLS_TO_IMPORT = [
     IndCqcColumns.posts_rolling_average_model,
     IndCqcColumns.ct_care_home_total_employed_imputed,
     IndCqcColumns.ct_non_res_care_workers_employed_imputed,
+    IndCqcColumns.care_home_status_count,
 ]
 
 IND_CQC_ESTIMATES_COLS_TO_IMPORT = [

@@ -127,3 +127,17 @@ class ValidateJobRoleEstimatesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(warnings="ignore")
+
+
+class TestExpectedSchema:
+    def test_expected_schema_columns_are_all_imported_for_validation(self):
+        expected_columns = {name for name, _ in job.EXPECTED_SCHEMA.columns}
+        flag_columns = {
+            CQCLVal.services_offered_has_no_empty_or_null,
+            CQCLVal.services_offered_is_not_null,
+        }
+        imported_columns = set(job.VALIDATION_COLS_TO_IMPORT) - {
+            IndCqcColumns.services_offered
+        }
+
+        assert expected_columns - flag_columns == imported_columns
