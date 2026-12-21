@@ -54,6 +54,7 @@ class CqcLocationCleanedColumns(NewCqcLocationApiColumns, ONSClean):
 
 @dataclass
 class CqcLocationCleanedNewValidationColumns:
+    relationships_types_is_not_null: str = "relationships_types_is_not_null"
     registered_manager_names_has_no_empty_or_null: str = (
         "registered_manager_names_has_no_empty_or_null"
     )
