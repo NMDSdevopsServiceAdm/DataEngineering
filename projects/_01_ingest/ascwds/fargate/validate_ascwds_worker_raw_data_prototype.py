@@ -1,9 +1,10 @@
-"""THROWAWAY (ticket 2593): validate_ascwds_worker_raw_data.py with RunDiagnostics.
+"""THROWAWAY (ticket 2593): worker raw validation, one pointblank step per run.
 
-Measures memory per stage (read, each pointblank step, report) to find the OOM
-cause. Writes reports to a distinct path. Delete before merging to main.
+The VALIDATION_STEP env var picks which single step to interrogate, so each
+step's memory use is measured in its own task. Delete before merging to main.
 """
 
+import os
 import sys
 
 import pointblank as pb
@@ -21,13 +22,14 @@ from utils.column_values.categorical_columns_by_dataset import (
 )
 
 
-def main(bucket_name: str, source_path: str, reports_path: str) -> None:
+def main(bucket_name: str, source_path: str) -> None:
+    step = os.environ["VALIDATION_STEP"]
     diagnostics = RunDiagnostics(
-        "validate_worker_raw_prototype",
-        f"{bucket_name}",
+        f"validate_worker_raw_prototype_{step}",
+        bucket_name,
         sample_interval_seconds=1,
     ).start()
-    print(f"Run diagnostics: s3://{diagnostics.bucket}/{diagnostics.prefix}")
+    print(f"Run diagnostics ({step}): s3://{diagnostics.bucket}/{diagnostics.prefix}")
     try:
         validated_columns = [
             AWK.establishment_id,
@@ -35,13 +37,9 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
             AWK.main_job_role_id,
             AWK.import_date,
         ]
-        source = f"s3://{bucket_name}/{source_path}"
-        diagnostics.checkpoint(
-            "before_read",
-            utils.scan_parquet(source, selected_columns=validated_columns),
+        source_df = utils.read_parquet(
+            f"s3://{bucket_name}/{source_path}", selected_columns=validated_columns
         )
-        source_df = utils.read_parquet(source, selected_columns=validated_columns)
-        print(f"Read {source_df.shape}, {source_df.estimated_size('mb'):.0f}MB")
         diagnostics.checkpoint("after_read")
 
         known_values = CatValues.main_job_role_id_column_values.categorical_values
@@ -51,30 +49,28 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
 
         validation = pb.Validate(
             data=source_df,
-            label=f"Validation of {source_path}",
             thresholds=GLOBAL_THRESHOLDS,
             brief=True,
             actions=GLOBAL_ACTIONS,
         )
-        validation = validation.col_vals_not_null(columns=validated_columns)
-        diagnostics.checkpoint("after_define_not_null")
-        validation = validation.col_vals_in_set(
-            AWK.main_job_role_id, [*known_values, NOT_KNOWN_JOB_ROLE]
-        )
-        diagnostics.checkpoint("after_define_in_set")
-        validation = validation.specially(
-            vl.is_unique_count_equal(AWK.main_job_role_id, count_of_known_values + 1)
-        )
-        diagnostics.checkpoint("after_define_specially")
+        if step == "not_null":
+            validation = validation.col_vals_not_null(columns=validated_columns)
+        elif step == "in_set":
+            validation = validation.col_vals_in_set(
+                AWK.main_job_role_id, [*known_values, NOT_KNOWN_JOB_ROLE]
+            )
+        elif step == "n_unique":
+            validation = validation.specially(
+                vl.is_unique_count_equal(
+                    AWK.main_job_role_id, count_of_known_values + 1
+                )
+            )
+        else:
+            raise ValueError(f"Unknown VALIDATION_STEP: {step}")
 
+        diagnostics.checkpoint(f"before_interrogate_{step}")
         validation = validation.interrogate()
-        diagnostics.checkpoint("after_interrogate")
-
-        try:
-            vl.write_reports(validation, bucket_name, reports_path)
-        except AssertionError as error:
-            print(f"Validation failed (expected for a diagnostic run): {error}")
-        diagnostics.checkpoint("after_write_reports")
+        diagnostics.checkpoint(f"after_interrogate_{step}")
     finally:
         diagnostics.stop()
 
@@ -82,8 +78,7 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
 if __name__ == "__main__":
     print(f"Prototype called with parameters: {sys.argv}")
     args = utils.get_args(
-        ("--bucket_name", "S3 bucket for source dataset and validation report"),
+        ("--bucket_name", "S3 bucket for source dataset"),
         ("--source_path", "The filepath of the dataset to validate"),
-        ("--reports_path", "The filepath to output reports"),
     )
-    main(args.bucket_name, args.source_path, args.reports_path)
+    main(args.bucket_name, args.source_path)
