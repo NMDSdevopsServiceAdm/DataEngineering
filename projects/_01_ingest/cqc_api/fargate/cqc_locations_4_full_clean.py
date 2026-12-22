@@ -2,7 +2,6 @@ import polars as pl
 
 from polars_utils import raw_data_adjustments, utils
 from polars_utils.cleaning_utils import column_to_date
-from polars_utils.column_types import CategoricalColumnTypes
 from projects._01_ingest.cqc_api.fargate.utils import cleaning_utils as cUtils
 from projects._01_ingest.cqc_api.fargate.utils import postcode_matcher as pmUtils
 from utils.column_names.cleaned_data_files.cqc_location_cleaned import (
@@ -27,60 +26,6 @@ ons_cols_to_import = [
     *contemporary_geography_columns,
     *current_geography_columns,
 ]
-
-
-def cast_to_final_types(lf: pl.LazyFrame) -> pl.LazyFrame:
-    """Casts columns to the types saved in the cleaned locations output.
-
-    Args:
-        lf (pl.LazyFrame): Cleaned CQC locations with ONS geography columns.
-
-    Returns:
-        pl.LazyFrame: The LazyFrame with columns cast to their final types.
-    """
-    return lf.with_columns(
-        pl.col(CQCLClean.number_of_beds).cast(pl.Int16),
-        pl.col(CQCLClean.location_id).cast(CategoricalColumnTypes.LocationCatType),
-        pl.col(CQCLClean.provider_id).cast(CategoricalColumnTypes.ProviderCatType),
-        pl.col(CQCLClean.brand_id).cast(CategoricalColumnTypes.BrandCatType),
-        pl.col(CQCLClean.care_home).cast(CategoricalColumnTypes.CareHomeEnumType),
-        pl.col(CQCLClean.dormancy).cast(CategoricalColumnTypes.DormancyEnumType),
-        pl.col(CQCLClean.cqc_sector).cast(CategoricalColumnTypes.CqcSectorEnumType),
-        pl.col(CQCLClean.primary_service_type).cast(
-            CategoricalColumnTypes.PrimaryServiceEnumType
-        ),
-        pl.col(CQCLClean.primary_service_type_second_level).cast(
-            CategoricalColumnTypes.PrimaryServiceTypeSecondLevelCatType
-        ),
-        pl.col(CQCLClean.current_rural_urban_ind_11).cast(
-            CategoricalColumnTypes.OnsRuralUrbanInd11EnumType
-        ),
-        pl.col(CQCLClean.specialism_dementia).cast(
-            CategoricalColumnTypes.SpecialismDementiaCatType
-        ),
-        pl.col(CQCLClean.specialism_learning_disabilities).cast(
-            CategoricalColumnTypes.SpecialismLearningDisabilitiesCatType
-        ),
-        pl.col(CQCLClean.specialism_mental_health).cast(
-            CategoricalColumnTypes.SpecialismMentalHealthCatType
-        ),
-        pl.col(CQCLClean.contemporary_region).cast(
-            CategoricalColumnTypes.OnsRegionCatType
-        ),
-        pl.col(CQCLClean.contemporary_cssr).cast(CategoricalColumnTypes.OnsCssrCatType),
-        pl.col(CQCLClean.contemporary_sub_icb).cast(
-            CategoricalColumnTypes.OnsSubIcbCatType
-        ),
-        pl.col(CQCLClean.contemporary_icb).cast(CategoricalColumnTypes.OnsIcbCatType),
-        pl.col(CQCLClean.contemporary_icb_region).cast(
-            CategoricalColumnTypes.OnsIcbRegionCatType
-        ),
-        pl.col(CQCLClean.current_region).cast(CategoricalColumnTypes.OnsRegionCatType),
-        pl.col(CQCLClean.current_cssr).cast(CategoricalColumnTypes.OnsCssrCatType),
-        pl.col(CQCLClean.current_icb).cast(CategoricalColumnTypes.OnsIcbCatType),
-        pl.col(ONSClean.current_lsoa21).cast(CategoricalColumnTypes.OnsLsoa21CatType),
-        pl.col(ONSClean.current_msoa21).cast(CategoricalColumnTypes.OnsMsoa21CatType),
-    )
 
 
 def main(
@@ -166,7 +111,7 @@ def main(
     )
 
     # Cast here so the types are saved in the output parquet file.
-    cqc_reg_lf = cast_to_final_types(cqc_reg_lf)
+    cqc_reg_lf = cUtils.cast_to_final_types(cqc_reg_lf)
 
     utils.sink_to_parquet(
         cqc_reg_lf,
