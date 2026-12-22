@@ -7,7 +7,6 @@ from projects._01_ingest.capacity_tracker.unittest_data.capacity_tracker_test_fi
     ADD_TOTAL_EMPLOYED_COLUMNS_TEST_CASES,
     AGENCY_AND_NON_AGENCY_DIFFER_EXPECTED_DATA,
     AGENCY_AND_NON_AGENCY_DIFFER_INPUT_DATA,
-    BOUND_COLUMNS_TEST_CASES,
 )
 
 
@@ -17,25 +16,6 @@ class TestAgencyAndNonAgencyValuesDifferFilter:
         expected_lf = pl.LazyFrame(AGENCY_AND_NON_AGENCY_DIFFER_EXPECTED_DATA)
 
         returned_lf = test_lf.filter(job.agency_and_non_agency_values_differ_filter())
-
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-
-
-class TestBoundColumns:
-    @pytest.mark.parametrize(
-        "case", [c.as_pytest_param() for c in BOUND_COLUMNS_TEST_CASES]
-    )
-    def test_function_returns_expected_values(self, case):
-        test_lf = pl.LazyFrame(case.data)
-        expected_lf = pl.LazyFrame(case.expected_data)
-
-        returned_lf = test_lf.with_columns(
-            job.bound_columns(
-                list(case.data.keys()),
-                lower_limit=case.lower_limit,
-                upper_limit=case.upper_limit,
-            )
-        )
 
         pl_testing.assert_frame_equal(returned_lf, expected_lf)
 

@@ -31,8 +31,8 @@ def null_posts_per_bed_outliers(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     posts_to_bed_ratio_col = pl.col(IndCQC.ct_care_home_posts_per_bed_ratio)
     value_is_null = posts_to_bed_ratio_col.is_null()
-    value_is_within_bounds = (posts_to_bed_ratio_col > MINIMUM_RATIO_CUTOFF) & (
-        posts_to_bed_ratio_col < MAXIMUM_RATIO_CUTOFF
+    value_is_within_bounds = posts_to_bed_ratio_col.is_between(
+        MINIMUM_RATIO_CUTOFF, MAXIMUM_RATIO_CUTOFF, closed="none"
     )
     lf = lf.with_columns(
         pl.when(value_is_null | value_is_within_bounds)

@@ -302,32 +302,6 @@ def apply_data_corrections(lf: pl.LazyFrame) -> pl.LazyFrame:
     return lf
 
 
-class BoundingExpressions:
-    """Create Polars expressions that bound workplace metrics to valid ranges.
-
-    Attributes:
-        filled_posts_bounding_cols (list[str]): Columns used in filled-posts
-            estimates needing bounding.
-        filled_posts_lower_bound (int): Minimum accepted value for filled-posts
-            columns.
-        filled_posts_expr (pl.Expr): Expression that bounds filled-posts
-            columns to the valid range, adding a `_bounded` suffix.
-    """
-
-    filled_posts_bounding_cols: list[str] = [
-        AWPClean.total_staff,
-        AWPClean.worker_records,
-    ]
-    filled_posts_lower_bound: int = 1
-
-    filled_posts_expr: pl.Expr = (
-        pl.when(pl.col(*filled_posts_bounding_cols) >= filled_posts_lower_bound)
-        .then(pl.col(*filled_posts_bounding_cols))
-        .otherwise(None)
-        .name.suffix("_bounded")
-    )
-
-
 SLV_TOTAL_TO_JOB_ROLE_COLUMNS = {
     AWPClean.total_starters: cs.starts_with("jr") & cs.ends_with("strt"),
     AWPClean.total_leavers: cs.starts_with("jr") & cs.ends_with("stop"),

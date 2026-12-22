@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 ### Improved
 - Job role estimate validations now scan data lazily instead of loading the whole table.
 - Job role estimate validation distinct-count and fewer-nulls checks, and ASC-WDS worker raw validation's distinct-count check, now read only their own columns.
+- Replaced stage-local out-of-range nulling helpers (capacity tracker, ASC-WDS workplace) with shared `null_outside_bounds` expression in `polars_utils`.
 
 
 ### Fixed
