@@ -3,6 +3,7 @@ import polars as pl
 from polars_utils import utils
 from polars_utils.cleaning_utils import column_to_date
 from polars_utils.column_types import CategoricalColumnTypes
+from polars_utils.expressions import null_outside_bounds
 from projects._01_ingest.capacity_tracker.fargate.utils import (
     clean_capacity_tracker_utils as ctUtils,
 )
@@ -65,9 +66,7 @@ def main(
     ).drop(Keys.import_date)
 
     non_res_lf = non_res_lf.with_columns(
-        ctUtils.bound_columns(
-            COLUMNS_TO_BOUND, lower_limit=MIN_BOUND, upper_limit=MAX_BOUND
-        )
+        null_outside_bounds(COLUMNS_TO_BOUND, MIN_BOUND, MAX_BOUND)
     )
 
     # Cast to Categorical/Enum here so it's saved in the output parquet file.

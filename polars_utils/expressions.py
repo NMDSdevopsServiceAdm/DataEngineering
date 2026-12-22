@@ -60,3 +60,30 @@ def is_slv_job_role_column() -> cs.Selector:
     """
 
     return cs.starts_with("jr") & cs.ends_with("strt", "stop", "vacy")
+
+
+def null_outside_bounds(
+    columns: str | list[str],
+    lower: float | None = None,
+    upper: float | None = None,
+) -> pl.Expr:
+    """Null values outside the bounds, keeping the input column names.
+
+    Add `.name.suffix()` or `.alias()` to write to other columns.
+
+    Args:
+        columns (str | list[str]): Column(s) to bound.
+        lower (float | None): Lower bound, inclusive. No lower bound if None.
+        upper (float | None): Upper bound, inclusive. No upper bound if None.
+
+    Returns:
+        pl.Expr: `columns` with out-of-range values set to null.
+    """
+    col = pl.col(columns)
+    within_bounds = pl.lit(True)
+    if lower is not None:
+        within_bounds &= col >= lower
+    if upper is not None:
+        within_bounds &= col <= upper
+
+    return pl.when(within_bounds).then(col)

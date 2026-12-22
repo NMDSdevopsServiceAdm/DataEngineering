@@ -38,46 +38,6 @@ AGENCY_AND_NON_AGENCY_DIFFER_EXPECTED_DATA = {
 
 
 @dataclass
-class BoundColumnsTestCase:
-    id: str
-    data: dict
-    expected_data: dict
-    lower_limit: int | None = None
-    upper_limit: int | None = None
-
-    def as_pytest_param(self):
-        return pytest.param(self, id=self.id)
-
-
-BOUND_COLUMNS_TEST_CASES = [
-    BoundColumnsTestCase(
-        id="nulls_values_below_lower_limit",
-        data={"a": [0, 1, 2], "b": [1, 0, 1]},
-        expected_data={"a": [None, 1, 2], "b": [1, None, 1]},
-        lower_limit=1,
-    ),
-    BoundColumnsTestCase(
-        id="nulls_values_above_upper_limit",
-        data={"a": [1, 2, 3]},
-        expected_data={"a": [1, 2, None]},
-        upper_limit=2,
-    ),
-    BoundColumnsTestCase(
-        id="nulls_values_outside_lower_and_upper_limit",
-        data={"a": [0, 1, 2, 3]},
-        expected_data={"a": [None, 1, 2, None]},
-        lower_limit=1,
-        upper_limit=2,
-    ),
-    BoundColumnsTestCase(
-        id="returns_unchanged_column_when_no_limits_given",
-        data={"a": [0, 1, None]},
-        expected_data={"a": [0, 1, None]},
-    ),
-]
-
-
-@dataclass
 class AddTotalEmployedColumnsTestCase:
     id: str
     data: dict
