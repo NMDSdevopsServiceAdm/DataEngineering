@@ -1,7 +1,16 @@
 import unittest
 from unittest.mock import ANY, Mock, call, patch
 
+import polars as pl
+
 import projects._01_ingest.cqc_api.fargate.cqc_locations_4_full_clean as job
+from polars_utils.column_types import CategoricalColumnTypes as CatColType
+from utils.column_names.cleaned_data_files.cqc_location_cleaned import (
+    CqcLocationCleanedColumns as CQCLClean,
+)
+from utils.column_names.cleaned_data_files.ons_cleaned import (
+    OnsCleanedColumns as ONSClean,
+)
 
 PATCH_PATH = "projects._01_ingest.cqc_api.fargate.cqc_locations_4_full_clean"
 
@@ -81,3 +90,40 @@ class CqcLocationsFullCleanTests(unittest.TestCase):
         classify_specialisms_mock.assert_called_once()
         run_postcode_matching_mock.assert_called_once()
         sink_to_parquet_mock.assert_called_once_with(ANY, self.TEST_REG_DESTINATION)
+
+
+class TestCastToFinalTypes:
+    expected_types = {
+        CQCLClean.number_of_beds: pl.Int16,
+        CQCLClean.location_id: CatColType.LocationCatType,
+        CQCLClean.provider_id: CatColType.ProviderCatType,
+        CQCLClean.brand_id: CatColType.BrandCatType,
+        CQCLClean.care_home: CatColType.CareHomeEnumType,
+        CQCLClean.dormancy: CatColType.DormancyEnumType,
+        CQCLClean.cqc_sector: CatColType.CqcSectorEnumType,
+        CQCLClean.primary_service_type: CatColType.PrimaryServiceEnumType,
+        CQCLClean.primary_service_type_second_level: CatColType.PrimaryServiceTypeSecondLevelCatType,
+        CQCLClean.current_rural_urban_ind_11: CatColType.OnsRuralUrbanInd11EnumType,
+        CQCLClean.specialism_dementia: CatColType.SpecialismDementiaCatType,
+        CQCLClean.specialism_learning_disabilities: CatColType.SpecialismLearningDisabilitiesCatType,
+        CQCLClean.specialism_mental_health: CatColType.SpecialismMentalHealthCatType,
+        CQCLClean.contemporary_region: CatColType.OnsRegionCatType,
+        CQCLClean.contemporary_cssr: CatColType.OnsCssrCatType,
+        CQCLClean.contemporary_sub_icb: CatColType.OnsSubIcbCatType,
+        CQCLClean.contemporary_icb: CatColType.OnsIcbCatType,
+        CQCLClean.contemporary_icb_region: CatColType.OnsIcbRegionCatType,
+        CQCLClean.current_region: CatColType.OnsRegionCatType,
+        CQCLClean.current_cssr: CatColType.OnsCssrCatType,
+        CQCLClean.current_icb: CatColType.OnsIcbCatType,
+        ONSClean.current_lsoa21: CatColType.OnsLsoa21CatType,
+        ONSClean.current_msoa21: CatColType.OnsMsoa21CatType,
+    }
+
+    def test_casts_columns_to_final_types(self):
+        input_schema = {column: pl.String for column in self.expected_types}
+        input_schema[CQCLClean.number_of_beds] = pl.Int32
+        input_lf = pl.LazyFrame(schema=input_schema)
+
+        returned_schema = job.cast_to_final_types(input_lf).collect_schema()
+
+        assert dict(returned_schema) == self.expected_types

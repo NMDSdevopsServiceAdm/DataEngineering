@@ -311,7 +311,7 @@ class BoundingExpressions:
         filled_posts_lower_bound (int): Minimum accepted value for filled-posts
             columns.
         filled_posts_expr (pl.Expr): Expression that bounds filled-posts
-            columns to the valid range, adding a `_bounded` suffix.
+            columns to the valid range as Int16, adding a `_bounded` suffix.
     """
 
     filled_posts_bounding_cols: list[str] = [
@@ -324,6 +324,7 @@ class BoundingExpressions:
         pl.when(pl.col(*filled_posts_bounding_cols) >= filled_posts_lower_bound)
         .then(pl.col(*filled_posts_bounding_cols))
         .otherwise(None)
+        .cast(pl.Int16)
         .name.suffix("_bounded")
     )
 

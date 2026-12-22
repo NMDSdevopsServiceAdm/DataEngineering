@@ -94,8 +94,8 @@ class ValidateCleanASCWDSWorkplaceTests(unittest.TestCase):
                 ASCWPClean.purge_date: pl.Date,
                 ASCWPClean.data_last_amended_date: pl.Date,
                 ASCWPClean.workplace_last_active_date: pl.Date,
-                ASCWPClean.total_staff_bounded: pl.Int32,
-                ASCWPClean.worker_records_bounded: pl.Int32,
+                ASCWPClean.total_staff_bounded: pl.Int16,
+                ASCWPClean.worker_records_bounded: pl.Int16,
             },
         )
         self.test_schema = {ASCWPClean.job_role_01_employees: pl.Int32}

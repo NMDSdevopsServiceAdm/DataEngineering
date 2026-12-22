@@ -125,10 +125,6 @@ class ValidateJobRoleEstimatesTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main(warnings="ignore")
-
-
 class TestExpectedSchema:
     def test_expected_schema_columns_are_all_imported_for_validation(self):
         expected_columns = {name for name, _ in job.EXPECTED_SCHEMA.columns}

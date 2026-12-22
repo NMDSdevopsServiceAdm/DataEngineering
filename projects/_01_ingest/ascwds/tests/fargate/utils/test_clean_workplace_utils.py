@@ -278,7 +278,11 @@ class TestBoundingExpressions:
                 AWPClean.worker_records: [1, 0, 2],
                 f"{AWPClean.total_staff}_bounded": [None, 5, None],
                 f"{AWPClean.worker_records}_bounded": [1, None, 2],
-            }
+            },
+            schema_overrides={
+                f"{AWPClean.total_staff}_bounded": pl.Int16,
+                f"{AWPClean.worker_records}_bounded": pl.Int16,
+            },
         )
 
         returned_lf = test_lf.with_columns(exprs.filled_posts_expr)
