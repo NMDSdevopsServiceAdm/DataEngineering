@@ -255,3 +255,7 @@ class TestNullOutsideBounds:
         pl_testing.assert_frame_equal(
             returned_lf, pl.LazyFrame({"a": [0, 5], "a_bounded": [None, 5]})
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
