@@ -248,6 +248,46 @@ class TestNullCountsForWorkplacesWithUnstableEmployeeShare:
         )
 
 
+class TestNullCountsForLowEmployeeShareMonths:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_low_employee_share_months_test_cases
+        ],
+    )
+    def test_nulls_only_outlier_months(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_low_employee_share_months(
+            test_lf, job.calculate_workplace_month_employee_share(test_lf)
+        )
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+    def test_keeps_rule_of_month_already_nulled_by_earlier_rule(self):
+        history_lf = job.calculate_workplace_month_employee_share(
+            build_input_lf(Data.outlier_month_already_nulled_history_input)
+        )
+        test_lf = build_input_lf(Data.outlier_month_already_nulled_data)
+        expected_lf = build_expected_lf(Data.outlier_month_already_nulled_data)
+
+        returned_lf = job.null_counts_for_low_employee_share_months(test_lf, history_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
+
+
 class TestCalculateWorkplaceMonthEmployeeShare:
     @pytest.mark.parametrize(
         "case",

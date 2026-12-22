@@ -617,6 +617,9 @@ class EmploymentStatusFilteringRule(ColumnValues):
     workplace_level_unstable_employee_share: str = (
         "workplace_level_unstable_employee_share"
     )
+    workplace_month_level_outlier_employee_share: str = (
+        "workplace_month_level_outlier_employee_share"
+    )
 
 
 @dataclass
