@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 - Job role estimate validations now scan data lazily instead of loading the whole table.
+- Job role estimate validation distinct-count and fewer-nulls checks now compute from only their own columns instead of loading the whole table.
 
 
 ### Fixed
