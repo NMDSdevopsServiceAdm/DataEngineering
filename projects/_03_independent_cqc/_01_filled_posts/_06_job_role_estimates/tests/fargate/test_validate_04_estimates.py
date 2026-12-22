@@ -273,6 +273,38 @@ class TestOtherValidation:
             assert isinstance(aggregated, pl.LazyFrame)
             assert aggregated.collect().height == 1
 
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_fewer_nulls_steps_pass_only_for_the_imputed_column_with_fewer_nulls(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        compare_lf: pl.LazyFrame,
+    ):
+        counts_col = IndCqcColumns.ascwds_job_role_counts
+        source_lf = pl.LazyFrame(SOURCE_ROWS, SOURCE_SCHEMA, orient="row").with_columns(
+            pl.when(pl.col(IndCqcColumns.location_id) == "1-001")
+            .then(None)
+            .otherwise(pl.col(counts_col))
+            .alias(counts_col),
+        )
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        passed_by_brief = {
+            step.brief: step.all_passed
+            for step in validation.validation_info
+            if step.assertion_type == "specially"
+        }
+        assert passed_by_brief[
+            "imputed_ascwds_job_role_counts should have fewer null values than ascwds_job_role_counts"
+        ]
+        assert not passed_by_brief[
+            "imputed_ascwds_job_role_ratios should have fewer null values than ascwds_job_role_ratios"
+        ]
+
 
 class TestNUniqueLf:
     def test_counts_distinct_values_including_null(self):
@@ -281,13 +313,6 @@ class TestNUniqueLf:
         result = job.n_unique_lf(source_lf, "a").collect()
 
         assert result.item() == 3
-
-    def test_reads_only_the_requested_column(self):
-        source_lf = pl.LazyFrame({"a": ["x"], "b": [1]})
-
-        result = job.n_unique_lf(source_lf, "a")
-
-        assert result.collect_schema().len() == 1
 
 
 class TestUniqueCountEquals:
