@@ -7,6 +7,10 @@ import pytest
 
 import projects._99_publication.monthly_tracker_filled_posts.fargate.validate_02_assessment as job
 import projects._99_publication.unittest_data.polars_pub_test_data as Data
+from polars_utils.column_types import CategoricalColumnTypes
+from projects._99_publication.monthly_tracker_filled_posts.fargate.utils import (
+    publication_utils,
+)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_names.publication_columns import PublicationColumns as Pub
 from utils.column_values.categorical_column_values import (
@@ -272,3 +276,52 @@ class TestCountExpectedAssessmentRows:
         scan_parquet_mock.assert_called_once_with(
             PREP_RUN, selected_columns=job.PREP_COLUMNS
         )
+
+
+class TestExpectedSchema:
+    def test_matches_the_types_the_assessment_job_writes(self):
+        booleans = [
+            Pub.consistent_service_long,
+            Pub.consistent_service_medium,
+            Pub.consistent_service_short,
+            Pub.ct_has_data_long,
+            Pub.ct_has_data_medium,
+            Pub.ct_has_data_short,
+            Pub.ct_dispersion_filter_long,
+            Pub.ct_dispersion_filter_medium,
+            Pub.ct_dispersion_filter_short,
+        ]
+        # Typed as the prepared data is.
+        prepared_lf = pl.LazyFrame(
+            {
+                IndCQC.location_id: ["1-001"],
+                IndCQC.cqc_location_import_date: [date(2026, 4, 1)],
+                IndCQC.primary_service_type: [PrimaryServiceType.care_home_only],
+                IndCQC.main_job_role_clean_labelled: ["Care worker"],
+                IndCQC.main_job_group_labelled: [PublishedJobGroupLabels.direct_care],
+                IndCQC.current_region: ["London"],
+                IndCQC.estimate_filled_posts_by_job_role: [1.0],
+                Pub.ct_total_employed_imputed: [1.0],
+                **{column: [True] for column in booleans},
+            },
+            schema_overrides={
+                IndCQC.primary_service_type: CategoricalColumnTypes.PrimaryServiceEnumType,
+                IndCQC.main_job_role_clean_labelled: CategoricalColumnTypes.JobRoleCatType,
+                IndCQC.main_job_group_labelled: CategoricalColumnTypes.JobGroupCatType,
+                IndCQC.current_region: CategoricalColumnTypes.OnsRegionCatType,
+                IndCQC.estimate_filled_posts_by_job_role: pl.Float32,
+                Pub.ct_total_employed_imputed: pl.Float32,
+            },
+        )
+        written_schema = publication_utils.add_rows_for_publication_groups(
+            prepared_lf,
+            publication_utils.aggregate_to_publication_rows(prepared_lf),
+        ).collect_schema()
+
+        expected_types = dict(job.EXPECTED_SCHEMA.columns)
+        shared_columns = [c for c in written_schema.names() if c in expected_types]
+
+        assert IndCQC.primary_service_type in shared_columns
+        assert {c: str(written_schema[c]) for c in shared_columns} == {
+            c: expected_types[c] for c in shared_columns
+        }
