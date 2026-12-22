@@ -3,6 +3,7 @@ import polars as pl
 from polars_utils import utils
 from polars_utils.cleaning_utils import column_to_date
 from polars_utils.column_types import CategoricalColumnTypes
+from polars_utils.expressions import null_outside_bounds
 from projects._01_ingest.capacity_tracker.fargate.utils import (
     clean_capacity_tracker_utils as ctUtils,
 )
@@ -84,9 +85,7 @@ def main(
     )
 
     care_home_lf = care_home_lf.with_columns(
-        pl.when(pl.col(COLUMNS_TO_BOUND) <= MAX_BOUND_DIRECTLY_EMPLOYED).then(
-            pl.col(COLUMNS_TO_BOUND)
-        )
+        null_outside_bounds(COLUMNS_TO_BOUND, upper=MAX_BOUND_DIRECTLY_EMPLOYED)
     )
 
     care_home_lf = ctUtils.add_total_employed_columns(care_home_lf)

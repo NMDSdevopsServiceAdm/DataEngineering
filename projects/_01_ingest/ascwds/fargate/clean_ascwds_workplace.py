@@ -5,6 +5,7 @@ from polars_utils import cleaning_utils as cUtils
 from polars_utils import expressions as expr
 from polars_utils import utils
 from polars_utils.column_types import CategoricalColumnTypes
+from polars_utils.expressions import null_outside_bounds
 from projects._01_ingest.ascwds.fargate.utils import clean_workplace_utils as wUtils
 from utils.column_names.cleaned_data_files.ascwds_workplace_cleaned import (
     AscwdsWorkplaceCleanedColumns as AWPClean,
@@ -249,9 +250,7 @@ def main(
     workplace_lf = wUtils.null_slv_job_roles_when_not_known(workplace_lf)
 
     workplace_lf = workplace_lf.with_columns(
-        pl.when(pl.col(COLUMNS_TO_BOUND) >= MIN_BOUND)
-        .then(pl.col(COLUMNS_TO_BOUND))
-        .name.suffix("_bounded")
+        null_outside_bounds(COLUMNS_TO_BOUND, lower=MIN_BOUND).name.suffix("_bounded")
     )
 
     workplace_lf = wUtils.merge_legacy_job_role_columns(

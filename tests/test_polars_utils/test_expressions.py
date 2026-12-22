@@ -206,3 +206,79 @@ class TestJrColsSelector(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNullOutsideBounds:
+    @pytest.mark.parametrize(
+        "kwargs, values, expected",
+        [
+            pytest.param(
+                {"lower": 1}, [0, 1, 2, None], [None, 1, 2, None], id="lower_only"
+            ),
+            pytest.param(
+                {"upper": 2}, [1, 2, 3, None], [1, 2, None, None], id="upper_only"
+            ),
+            pytest.param(
+                {"lower": 1, "upper": 2},
+                [0, 1, 2, 3],
+                [None, 1, 2, None],
+                id="both_bounds_inclusive_by_default",
+            ),
+            pytest.param(
+                {"lower": 1, "upper": 3, "closed": "none"},
+                [1, 2, 3],
+                [None, 2, None],
+                id="closed_none_excludes_both_bounds",
+            ),
+            pytest.param(
+                {"lower": 1, "upper": 3, "closed": "left"},
+                [1, 3],
+                [1, None],
+                id="closed_left_excludes_upper_bound",
+            ),
+            pytest.param(
+                {"lower": 1, "upper": 3, "closed": "right"},
+                [1, 3],
+                [None, 3],
+                id="closed_right_excludes_lower_bound",
+            ),
+            pytest.param({}, [0, 1, None], [0, 1, None], id="no_bounds_keeps_values"),
+        ],
+    )
+    def test_nulls_values_outside_bounds(self, kwargs, values, expected):
+        test_lf = pl.LazyFrame({"a": values})
+
+        returned_lf = test_lf.select(job.null_outside_bounds("a", **kwargs))
+
+        pl_testing.assert_frame_equal(
+            returned_lf, pl.LazyFrame({"a": expected}, schema={"a": pl.Int64})
+        )
+
+    def test_bounds_every_listed_column(self):
+        test_lf = pl.LazyFrame({"a": [0, 5], "b": [5, 0]})
+
+        returned_lf = test_lf.select(job.null_outside_bounds(["a", "b"], lower=1))
+
+        pl_testing.assert_frame_equal(
+            returned_lf, pl.LazyFrame({"a": [None, 5], "b": [5, None]})
+        )
+
+    def test_name_suffix_writes_to_new_columns(self):
+        test_lf = pl.LazyFrame({"a": [0, 5]})
+
+        returned_lf = test_lf.with_columns(
+            job.null_outside_bounds(["a"], lower=1).name.suffix("_bounded")
+        )
+
+        pl_testing.assert_frame_equal(
+            returned_lf, pl.LazyFrame({"a": [0, 5], "a_bounded": [None, 5]})
+        )
+
+    def test_accepts_column_expressions_as_bounds(self):
+        test_lf = pl.LazyFrame({"a": [1, 5, 9], "lo": [2, 2, 2], "hi": [8, 8, 8]})
+
+        returned_lf = test_lf.select(
+            job.null_outside_bounds("a", pl.col("lo"), pl.col("hi"))
+        )
+
+        pl_testing.assert_frame_equal(returned_lf, pl.LazyFrame({"a": [None, 5, None]}))

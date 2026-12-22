@@ -1,3 +1,5 @@
+from typing import Literal
+
 import polars as pl
 import polars.selectors as cs
 
@@ -60,3 +62,33 @@ def is_slv_job_role_column() -> cs.Selector:
     """
 
     return cs.starts_with("jr") & cs.ends_with("strt", "stop", "vacy")
+
+
+def null_outside_bounds(
+    columns: str | list[str],
+    lower: float | pl.Expr | None = None,
+    upper: float | pl.Expr | None = None,
+    closed: Literal["both", "left", "right", "none"] = "both",
+) -> pl.Expr:
+    """Null values outside the bounds, keeping the input column names.
+
+    Add `.name.suffix()` or `.alias()` to write to other columns.
+
+    Args:
+        columns (str | list[str]): Column(s) to bound.
+        lower (float | pl.Expr | None): Lower bound. No lower bound if None.
+        upper (float | pl.Expr | None): Upper bound. No upper bound if None.
+        closed (Literal["both", "left", "right", "none"]): Which bounds are
+            inclusive. A bound that is None is ignored.
+
+    Returns:
+        pl.Expr: `columns` with out-of-range values set to null.
+    """
+    col = pl.col(columns)
+    within_bounds = pl.lit(True)
+    if lower is not None:
+        within_bounds &= col >= lower if closed in ("both", "left") else col > lower
+    if upper is not None:
+        within_bounds &= col <= upper if closed in ("both", "right") else col < upper
+
+    return pl.when(within_bounds).then(col)
