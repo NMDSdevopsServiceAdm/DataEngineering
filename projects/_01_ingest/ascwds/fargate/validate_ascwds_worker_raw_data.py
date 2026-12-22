@@ -1,4 +1,5 @@
 import sys
+from functools import partial
 
 import pointblank as pb
 
@@ -22,7 +23,8 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
     historical raw data already contains legitimate "-1" rows.
 
     The source is scanned lazily, as interrogating an eager DataFrame
-    multiplies its memory. Only the `specially` step loads the table.
+    multiplies its memory. The `specially` step aggregates lazily via `pre=`, so no
+    step loads the table.
 
     Args:
         bucket_name (str): the bucket (name only) in which to source the dataset
@@ -72,7 +74,8 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
         )
         # distinct values
         .specially(
-            vl.is_unique_count_equal(AWK.main_job_role_id, count_of_known_values + 1),
+            partial(vl.unique_count_equals, count_of_known_values + 1),
+            pre=lambda source_lf: vl.n_unique_lf(source_lf, AWK.main_job_role_id),
             brief=f"{AWK.main_job_role_id} should have exactly {count_of_known_values + 1} distinct values",
         ).interrogate()
     )

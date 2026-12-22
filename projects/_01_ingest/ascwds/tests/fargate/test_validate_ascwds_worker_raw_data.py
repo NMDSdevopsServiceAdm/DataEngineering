@@ -111,7 +111,7 @@ class TestMain:
         self, mock_scan_parquet: Mock, mock_write_reports: Mock
     ):
         # Every known value plus "-1" is required to make the exact count in
-        # is_unique_count_equal; dropping one known value should fail it.
+        # unique_count_equals; dropping one known value should fail it.
         mock_scan_parquet.return_value = build_source_lf([*self.known_values[1:], "-1"])
 
         job.main("bucket", "my/source/", "my/reports/")

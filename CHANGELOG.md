@@ -20,7 +20,7 @@ All notable changes to this project will be documented in this file.
 
 ### Improved
 - Job role estimate validations now scan data lazily instead of loading the whole table.
-- Job role estimate validation distinct-count and fewer-nulls checks now read only their own columns.
+- Job role estimate and ASC-WDS worker raw validation distinct-count and fewer-nulls checks now read only their own columns.
 
 
 ### Fixed
