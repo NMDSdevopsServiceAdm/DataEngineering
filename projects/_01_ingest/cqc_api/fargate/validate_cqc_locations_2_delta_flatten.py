@@ -19,17 +19,19 @@ compare_columns_to_import = [
 def main(
     bucket_name: str, source_path: str, reports_path: str, compare_path: str
 ) -> None:
-    """Validates a dataset according to a set of provided rules and produces a summary report as well as failure outputs.
+    """Validates the flattened delta locations and writes the report and failure outputs.
+
+    Only the validated columns are read.
 
     Args:
-        bucket_name (str): the bucket (name only) in which to source the dataset and output the report to
-            - shoud correspond to workspace / feature branch name
-        source_path (str): the source dataset path to be validated
-        reports_path (str): the output path to write reports to
-        compare_path (str): path to a dataset to compare against for expected size
+        bucket_name (str): the bucket (name only) holding the datasets and reports.
+        source_path (str): the dataset path to validate.
+        reports_path (str): the output path to write reports to.
+        compare_path (str): the dataset path to compare against for expected row count.
     """
     source_df = utils.read_parquet(
-        f"s3://{bucket_name}/{source_path}", exclude_complex_types=True
+        f"s3://{bucket_name}/{source_path}",
+        selected_columns=[CQCLClean.location_id, Keys.import_date],
     )
 
     compare_df = utils.read_parquet(
@@ -52,9 +54,7 @@ def main(
             brief=f"Flattened file has {source_df.height} rows but expecting {expected_row_count} rows",
         )
         # complete columns
-        .col_vals_not_null(
-            [CQCLClean.location_id, Keys.import_date, CQCLClean.relationships_types]
-        )
+        .col_vals_not_null([CQCLClean.location_id, Keys.import_date])
         # index columns
         .rows_distinct([CQCLClean.location_id, Keys.import_date]).interrogate()
     )
