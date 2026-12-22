@@ -21,8 +21,7 @@ def main(
 ) -> None:
     """Validates the flattened delta locations and writes the report and failure outputs.
 
-    Only the validated columns are read. `relationships_types` is not validated,
-    as it legitimately holds nulls and empty lists.
+    Only the validated columns are read.
 
     Args:
         bucket_name (str): the bucket (name only) holding the datasets and reports.
