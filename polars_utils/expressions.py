@@ -1,5 +1,3 @@
-from typing import Literal
-
 import polars as pl
 import polars.selectors as cs
 
@@ -66,9 +64,8 @@ def is_slv_job_role_column() -> cs.Selector:
 
 def null_outside_bounds(
     columns: str | list[str],
-    lower: float | pl.Expr | None = None,
-    upper: float | pl.Expr | None = None,
-    closed: Literal["both", "left", "right", "none"] = "both",
+    lower: float | None = None,
+    upper: float | None = None,
 ) -> pl.Expr:
     """Null values outside the bounds, keeping the input column names.
 
@@ -76,10 +73,8 @@ def null_outside_bounds(
 
     Args:
         columns (str | list[str]): Column(s) to bound.
-        lower (float | pl.Expr | None): Lower bound. No lower bound if None.
-        upper (float | pl.Expr | None): Upper bound. No upper bound if None.
-        closed (Literal["both", "left", "right", "none"]): Which bounds are
-            inclusive. A bound that is None is ignored.
+        lower (float | None): Lower bound, inclusive. No lower bound if None.
+        upper (float | None): Upper bound, inclusive. No upper bound if None.
 
     Returns:
         pl.Expr: `columns` with out-of-range values set to null.
@@ -87,8 +82,8 @@ def null_outside_bounds(
     col = pl.col(columns)
     within_bounds = pl.lit(True)
     if lower is not None:
-        within_bounds &= col >= lower if closed in ("both", "left") else col > lower
+        within_bounds &= col >= lower
     if upper is not None:
-        within_bounds &= col <= upper if closed in ("both", "right") else col < upper
+        within_bounds &= col <= upper
 
     return pl.when(within_bounds).then(col)

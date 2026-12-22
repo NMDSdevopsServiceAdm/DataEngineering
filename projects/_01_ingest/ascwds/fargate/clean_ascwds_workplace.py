@@ -18,9 +18,6 @@ from utils.column_values.ascwds_labelled_vocab import (
     REGISTRATION_TYPE_CODE_TO_LABEL,
 )
 
-COLUMNS_TO_BOUND: list[str] = [AWPClean.total_staff, AWPClean.worker_records]
-MIN_BOUND: int = 1
-
 INT_COLUMNS: list[str] = [
     AWPClean.total_staff,
     AWPClean.worker_records,
@@ -249,8 +246,11 @@ def main(
 
     workplace_lf = wUtils.null_slv_job_roles_when_not_known(workplace_lf)
 
+    columns_to_bound = [AWPClean.total_staff, AWPClean.worker_records]
+    min_bound = 1
+
     workplace_lf = workplace_lf.with_columns(
-        null_outside_bounds(COLUMNS_TO_BOUND, lower=MIN_BOUND).name.suffix("_bounded")
+        null_outside_bounds(columns_to_bound, lower=min_bound).name.suffix("_bounded")
     )
 
     workplace_lf = wUtils.merge_legacy_job_role_columns(

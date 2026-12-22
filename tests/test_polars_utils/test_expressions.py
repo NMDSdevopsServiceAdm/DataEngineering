@@ -224,24 +224,6 @@ class TestNullOutsideBounds:
                 [None, 1, 2, None],
                 id="both_bounds_inclusive_by_default",
             ),
-            pytest.param(
-                {"lower": 1, "upper": 3, "closed": "none"},
-                [1, 2, 3],
-                [None, 2, None],
-                id="closed_none_excludes_both_bounds",
-            ),
-            pytest.param(
-                {"lower": 1, "upper": 3, "closed": "left"},
-                [1, 3],
-                [1, None],
-                id="closed_left_excludes_upper_bound",
-            ),
-            pytest.param(
-                {"lower": 1, "upper": 3, "closed": "right"},
-                [1, 3],
-                [None, 3],
-                id="closed_right_excludes_lower_bound",
-            ),
             pytest.param({}, [0, 1, None], [0, 1, None], id="no_bounds_keeps_values"),
         ],
     )
@@ -273,12 +255,3 @@ class TestNullOutsideBounds:
         pl_testing.assert_frame_equal(
             returned_lf, pl.LazyFrame({"a": [0, 5], "a_bounded": [None, 5]})
         )
-
-    def test_accepts_column_expressions_as_bounds(self):
-        test_lf = pl.LazyFrame({"a": [1, 5, 9], "lo": [2, 2, 2], "hi": [8, 8, 8]})
-
-        returned_lf = test_lf.select(
-            job.null_outside_bounds("a", pl.col("lo"), pl.col("hi"))
-        )
-
-        pl_testing.assert_frame_equal(returned_lf, pl.LazyFrame({"a": [None, 5, None]}))
