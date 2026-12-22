@@ -17,6 +17,9 @@ from projects._03_independent_cqc._01_filled_posts.unittest_data.polars_ind_cqc_
 )
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns, PartitionKeys
 from utils.column_values.ascwds_labelled_vocab import MainJobRoleLabels
+from utils.column_values.categorical_columns_by_dataset import (
+    EstimatedIndCQCFilledPostsByJobRoleCategoricalValues as CatValues,
+)
 from utils.column_values.categorical_column_values import (
     JobGroupLabels,
     PrimaryServiceType,
@@ -247,6 +250,116 @@ class TestOtherValidation:
             if step.assertion_type == "row_count_match"
         )
         assert row_count_step.all_passed is row_count_passes
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_specially_steps_aggregate_lazily_to_one_row_before_collecting(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        source_lf: pl.LazyFrame,
+        compare_lf: pl.LazyFrame,
+    ):
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        specially_steps = [
+            step
+            for step in validation.validation_info
+            if step.assertion_type == "specially"
+        ]
+        assert len(specially_steps) == 6
+        for step in specially_steps:
+            aggregated = step.pre(source_lf)
+            assert isinstance(aggregated, pl.LazyFrame)
+            assert aggregated.collect().height == 1
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_fewer_nulls_steps_pass_only_for_the_imputed_column_with_fewer_nulls(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        compare_lf: pl.LazyFrame,
+    ):
+        counts_col = IndCqcColumns.ascwds_job_role_counts
+        source_lf = pl.LazyFrame(SOURCE_ROWS, SOURCE_SCHEMA, orient="row").with_columns(
+            pl.when(pl.col(IndCqcColumns.location_id) == "1-001")
+            .then(None)
+            .otherwise(pl.col(counts_col))
+            .alias(counts_col),
+        )
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        passed_by_brief = {
+            step.brief: step.all_passed
+            for step in validation.validation_info
+            if step.assertion_type == "specially"
+        }
+        assert passed_by_brief[
+            "imputed_ascwds_job_role_counts should have fewer null values than ascwds_job_role_counts"
+        ]
+        assert not passed_by_brief[
+            "imputed_ascwds_job_role_ratios should have fewer null values than ascwds_job_role_ratios"
+        ]
+
+    @pytest.mark.parametrize("drop_a_value, passes", [(False, True), (True, False)])
+    @pytest.mark.parametrize(
+        "column, column_values",
+        [
+            pytest.param(
+                IndCqcColumns.ascwds_job_role_ratios_merged_source,
+                CatValues.ascwds_job_role_ratios_merged_source_column_values,
+                id="ratios_merged_source",
+            ),
+            pytest.param(
+                IndCqcColumns.primary_service_type,
+                CatValues.primary_service_type_column_values,
+                id="primary_service_type",
+            ),
+            pytest.param(
+                IndCqcColumns.main_job_role_clean_labelled,
+                CatValues.main_job_role_labels_column_values,
+                id="main_job_role",
+            ),
+            pytest.param(
+                IndCqcColumns.main_job_group_labelled,
+                CatValues.main_job_group_labels_column_values,
+                id="main_job_group",
+            ),
+        ],
+    )
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_distinct_count_step_passes_only_with_every_expected_value(
+        self,
+        mock_scan_parquet: Mock,
+        mock_write_reports: Mock,
+        compare_lf: pl.LazyFrame,
+        column: str,
+        column_values,
+        drop_a_value: bool,
+        passes: bool,
+    ):
+        values = column_values.categorical_values
+        values = values[1:] if drop_a_value else values
+        rows = (SOURCE_ROWS * len(values))[: len(values)]
+        source_lf = pl.LazyFrame(rows, SOURCE_SCHEMA, orient="row").with_columns(
+            pl.Series(column, values).cast(SOURCE_SCHEMA[column])
+        )
+        mock_scan_parquet.side_effect = [source_lf, compare_lf]
+
+        job.other_validation("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation = mock_write_reports.call_args[0][0]
+        brief = f"{column} should have exactly {column_values.count_of_categorical_values} distinct values"
+        step = next(s for s in validation.validation_info if s.brief == brief)
+        assert step.all_passed is passes
 
 
 class TestEstimatesPercentageExpressions:
