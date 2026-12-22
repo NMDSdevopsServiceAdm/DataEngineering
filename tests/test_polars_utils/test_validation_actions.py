@@ -301,61 +301,41 @@ class TestMakeConvertColToIntegersPreprocessor:
             job.make_convert_col_to_integers_preprocessor(PartitionKeys.year)(df)
 
 
-if __name__ == "__main__":
-    unittest.main(warnings="ignore")
-
-
-class TestNUniqueLf:
-    def test_counts_distinct_values_including_null(self):
+class TestNUniqueEqualsExpr:
+    @pytest.mark.parametrize(
+        "expected, passes",
+        [
+            pytest.param(3, True, id="matches_counting_null_as_a_value"),
+            pytest.param(2, False, id="fewer_than_actual"),
+            pytest.param(4, False, id="more_than_actual"),
+        ],
+    )
+    def test_true_only_when_distinct_count_matches(self, expected: int, passes: bool):
         source_lf = pl.LazyFrame({"a": ["x", "y", None, "x"], "b": [1, 1, 1, 1]})
 
-        result = job.n_unique_lf(source_lf, "a").collect()
+        result = source_lf.select(job.n_unique_equals_expr("a", expected)).collect()
 
-        assert result.item() == 3
+        assert result.item() is passes
 
 
-class TestUniqueCountEquals:
+class TestFewerNullsExpr:
     @pytest.mark.parametrize(
-        "distinct_count, expected, passes",
+        "fewer_values, more_values, passes",
         [
-            pytest.param(3, 3, True, id="matches"),
-            pytest.param(2, 3, False, id="fewer_than_expected"),
-            pytest.param(4, 3, False, id="more_than_expected"),
+            pytest.param([1, None, 3], [None, None, 3], True, id="fewer"),
+            pytest.param([1, None, 3], [1, None, 3], False, id="equal"),
+            pytest.param([None, None, 3], [1, None, 3], False, id="more"),
         ],
     )
-    def test_passes_only_when_count_matches(
-        self, distinct_count: int, expected: int, passes: bool
+    def test_true_only_when_strictly_fewer_nulls(
+        self, fewer_values: list, more_values: list, passes: bool
     ):
-        distinct_count_df = pl.DataFrame({"a": [distinct_count]})
+        source_lf = pl.LazyFrame({"fewer": fewer_values, "more": more_values})
 
-        assert job.unique_count_equals(expected, distinct_count_df) is passes
+        result = source_lf.select(job.fewer_nulls_expr("fewer", "more")).collect()
 
-
-class TestNullCountsLf:
-    def test_counts_nulls_in_each_column(self):
-        source_lf = pl.LazyFrame(
-            {"fewer": [1, None, 3], "more": [None, None, 3], "other": [1, 2, 3]}
-        )
-
-        result = job.null_counts_lf(source_lf, "fewer", "more").collect()
-
-        assert result.to_dicts() == [{"fewer_nulls": 1, "more_nulls": 2}]
+        assert result.item() is passes
 
 
-class TestHasFewerNulls:
-    @pytest.mark.parametrize(
-        "fewer_nulls, more_nulls, passes",
-        [
-            pytest.param(1, 2, True, id="fewer"),
-            pytest.param(2, 2, False, id="equal"),
-            pytest.param(3, 2, False, id="more"),
-        ],
-    )
-    def test_passes_only_when_strictly_fewer(
-        self, fewer_nulls: int, more_nulls: int, passes: bool
-    ):
-        null_counts_df = pl.DataFrame(
-            {"fewer_nulls": [fewer_nulls], "more_nulls": [more_nulls]}
-        )
-
-        assert job.has_fewer_nulls(null_counts_df) is passes
+if __name__ == "__main__":
+    unittest.main(warnings="ignore")

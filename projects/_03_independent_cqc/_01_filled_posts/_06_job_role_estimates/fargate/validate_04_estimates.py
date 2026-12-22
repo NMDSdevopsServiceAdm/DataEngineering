@@ -1,6 +1,5 @@
 import sys
 from datetime import date, datetime
-from functools import partial
 
 import pointblank as pb
 import polars as pl
@@ -257,42 +256,42 @@ def other_validation(
         )
         # distinct values
         .specially(
-            partial(
-                vl.unique_count_equals,
-                CatValues.ascwds_job_role_ratios_merged_source_column_values.count_of_categorical_values,
-            ),
-            pre=lambda source_lf: vl.n_unique_lf(
-                source_lf, IndCqcColumns.ascwds_job_role_ratios_merged_source
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.n_unique_equals_expr(
+                    IndCqcColumns.ascwds_job_role_ratios_merged_source,
+                    CatValues.ascwds_job_role_ratios_merged_source_column_values.count_of_categorical_values,
+                )
             ),
             brief=f"{IndCqcColumns.ascwds_job_role_ratios_merged_source} should have exactly {CatValues.ascwds_job_role_ratios_merged_source_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
-            partial(
-                vl.unique_count_equals,
-                CatValues.primary_service_type_column_values.count_of_categorical_values,
-            ),
-            pre=lambda source_lf: vl.n_unique_lf(
-                source_lf, IndCqcColumns.primary_service_type
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.n_unique_equals_expr(
+                    IndCqcColumns.primary_service_type,
+                    CatValues.primary_service_type_column_values.count_of_categorical_values,
+                )
             ),
             brief=f"{IndCqcColumns.primary_service_type} should have exactly {CatValues.primary_service_type_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
-            partial(
-                vl.unique_count_equals,
-                CatValues.main_job_role_labels_column_values.count_of_categorical_values,
-            ),
-            pre=lambda source_lf: vl.n_unique_lf(
-                source_lf, IndCqcColumns.main_job_role_clean_labelled
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.n_unique_equals_expr(
+                    IndCqcColumns.main_job_role_clean_labelled,
+                    CatValues.main_job_role_labels_column_values.count_of_categorical_values,
+                )
             ),
             brief=f"{IndCqcColumns.main_job_role_clean_labelled} should have exactly {CatValues.main_job_role_labels_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
-            partial(
-                vl.unique_count_equals,
-                CatValues.main_job_group_labels_column_values.count_of_categorical_values,
-            ),
-            pre=lambda source_lf: vl.n_unique_lf(
-                source_lf, IndCqcColumns.main_job_group_labelled
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.n_unique_equals_expr(
+                    IndCqcColumns.main_job_group_labelled,
+                    CatValues.main_job_group_labels_column_values.count_of_categorical_values,
+                )
             ),
             brief=f"{IndCqcColumns.main_job_group_labelled} should have exactly {CatValues.main_job_group_labels_column_values.count_of_categorical_values} distinct values",
         )
@@ -377,20 +376,22 @@ def other_validation(
             brief="ascwds_job_role_counts must be null where job_role_filtering_rule is not populated",
         )
         .specially(
-            vl.has_fewer_nulls,
-            pre=lambda source_lf: vl.null_counts_lf(
-                source_lf,
-                IndCqcColumns.imputed_ascwds_job_role_counts,
-                IndCqcColumns.ascwds_job_role_counts,
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.fewer_nulls_expr(
+                    IndCqcColumns.imputed_ascwds_job_role_counts,
+                    IndCqcColumns.ascwds_job_role_counts,
+                )
             ),
             brief="imputed_ascwds_job_role_counts should have fewer null values than ascwds_job_role_counts",
         )
         .specially(
-            vl.has_fewer_nulls,
-            pre=lambda source_lf: vl.null_counts_lf(
-                source_lf,
-                IndCqcColumns.imputed_ascwds_job_role_ratios,
-                IndCqcColumns.ascwds_job_role_ratios,
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.fewer_nulls_expr(
+                    IndCqcColumns.imputed_ascwds_job_role_ratios,
+                    IndCqcColumns.ascwds_job_role_ratios,
+                )
             ),
             brief="imputed_ascwds_job_role_ratios should have fewer null values than ascwds_job_role_ratios",
         )

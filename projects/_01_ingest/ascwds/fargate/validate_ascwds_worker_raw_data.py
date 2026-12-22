@@ -1,5 +1,4 @@
 import sys
-from functools import partial
 
 import pointblank as pb
 
@@ -74,8 +73,10 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
         )
         # distinct values
         .specially(
-            partial(vl.unique_count_equals, count_of_known_values + 1),
-            pre=lambda source_lf: vl.n_unique_lf(source_lf, AWK.main_job_role_id),
+            lambda df: df.item(),
+            pre=lambda source_lf: source_lf.select(
+                vl.n_unique_equals_expr(AWK.main_job_role_id, count_of_known_values + 1)
+            ),
             brief=f"{AWK.main_job_role_id} should have exactly {count_of_known_values + 1} distinct values",
         ).interrogate()
     )
