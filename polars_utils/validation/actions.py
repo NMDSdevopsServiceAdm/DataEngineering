@@ -206,3 +206,37 @@ def make_convert_col_to_integers_preprocessor(
         return df.with_columns(pl.col(column).cast(pl.Int64))
 
     return convert_col_to_integers
+
+
+def n_unique_equals_expr(column: str, expected: int) -> pl.Expr:
+    """Creates an expression checking a column's distinct count (including null).
+
+    Select it lazily in a `pre=` so only `column` is read, then pass
+    `lambda df: df.item()` to `specially`.
+
+    Args:
+        column (str): the column to count distinct values in
+        expected (int): the expected distinct count
+
+    Returns:
+        pl.Expr: True if the distinct count equals `expected`
+    """
+    return pl.col(column).n_unique() == expected
+
+
+def fewer_nulls_expr(fewer_nulls_column: str, more_nulls_column: str) -> pl.Expr:
+    """Creates an expression checking one column has strictly fewer nulls than another.
+
+    Select it lazily in a `pre=` so only the two columns are read, then pass
+    `lambda df: df.item()` to `specially`.
+
+    Args:
+        fewer_nulls_column (str): the column expected to have fewer nulls
+        more_nulls_column (str): the column expected to have more nulls
+
+    Returns:
+        pl.Expr: True if `fewer_nulls_column` has fewer nulls than `more_nulls_column`
+    """
+    return (
+        pl.col(fewer_nulls_column).null_count() < pl.col(more_nulls_column).null_count()
+    )

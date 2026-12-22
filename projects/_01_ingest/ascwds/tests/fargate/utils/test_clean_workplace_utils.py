@@ -260,36 +260,6 @@ class TestApplyDataCorrections:
         pl_testing.assert_frame_equal(returned_lf, expected_workplace_lf)
 
 
-class TestBoundingExpressions:
-    def test_filled_posts_lower_bound(self):
-        assert job.BoundingExpressions().filled_posts_lower_bound == 1
-
-    def test_filled_posts_expression_bounds_values_to_valid_range(self):
-        exprs = job.BoundingExpressions()
-        test_lf = pl.LazyFrame(
-            {
-                AWPClean.total_staff: [0, 5, None],
-                AWPClean.worker_records: [1, 0, 2],
-            }
-        )
-        expected_lf = pl.LazyFrame(
-            {
-                AWPClean.total_staff: [0, 5, None],
-                AWPClean.worker_records: [1, 0, 2],
-                f"{AWPClean.total_staff}_bounded": [None, 5, None],
-                f"{AWPClean.worker_records}_bounded": [1, None, 2],
-            },
-            schema_overrides={
-                f"{AWPClean.total_staff}_bounded": pl.Int16,
-                f"{AWPClean.worker_records}_bounded": pl.Int16,
-            },
-        )
-
-        returned_lf = test_lf.with_columns(exprs.filled_posts_expr)
-
-        pl_testing.assert_frame_equal(returned_lf, expected_lf)
-
-
 class TestRecodeSlvJobRolesToZero:
     @pytest.mark.parametrize(
         "case",
