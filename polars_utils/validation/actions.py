@@ -206,3 +206,67 @@ def make_convert_col_to_integers_preprocessor(
         return df.with_columns(pl.col(column).cast(pl.Int64))
 
     return convert_col_to_integers
+
+
+def n_unique_lf(source_lf: pl.LazyFrame, column: str) -> pl.LazyFrame:
+    """Counts the distinct values (including null) in a column.
+
+    Lazy, so only `column` is read from the source.
+
+    Args:
+        source_lf (pl.LazyFrame): the lazy source dataset
+        column (str): the column to count distinct values in
+
+    Returns:
+        pl.LazyFrame: a single-value frame holding the distinct count
+    """
+    return source_lf.select(pl.col(column).n_unique())
+
+
+def unique_count_equals(expected: int, distinct_count_df: pl.DataFrame) -> bool:
+    """Checks a distinct count matches the expected value.
+
+    `expected` comes first so `partial` binds it positionally, leaving pointblank's
+    `specially` a single-parameter callable.
+
+    Args:
+        expected (int): the expected distinct count
+        distinct_count_df (pl.DataFrame): single-value frame from `n_unique_lf`
+
+    Returns:
+        bool: True if the distinct count equals `expected`
+    """
+    return distinct_count_df.item() == expected
+
+
+def null_counts_lf(
+    source_lf: pl.LazyFrame, fewer_nulls_column: str, more_nulls_column: str
+) -> pl.LazyFrame:
+    """Counts the nulls in two columns.
+
+    Lazy, so only the two columns are read from the source.
+
+    Args:
+        source_lf (pl.LazyFrame): the lazy source dataset
+        fewer_nulls_column (str): the column expected to have fewer nulls
+        more_nulls_column (str): the column expected to have more nulls
+
+    Returns:
+        pl.LazyFrame: a single-row frame with `fewer_nulls` and `more_nulls` counts
+    """
+    return source_lf.select(
+        pl.col(fewer_nulls_column).null_count().alias("fewer_nulls"),
+        pl.col(more_nulls_column).null_count().alias("more_nulls"),
+    )
+
+
+def has_fewer_nulls(null_counts_df: pl.DataFrame) -> bool:
+    """Checks the first column has strictly fewer nulls than the second.
+
+    Args:
+        null_counts_df (pl.DataFrame): single-row frame from `null_counts_lf`
+
+    Returns:
+        bool: True if `fewer_nulls` is less than `more_nulls`
+    """
+    return null_counts_df["fewer_nulls"].item() < null_counts_df["more_nulls"].item()

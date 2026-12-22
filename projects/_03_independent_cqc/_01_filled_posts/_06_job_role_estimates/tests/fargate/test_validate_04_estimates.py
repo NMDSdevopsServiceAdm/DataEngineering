@@ -306,62 +306,6 @@ class TestOtherValidation:
         ]
 
 
-class TestNUniqueLf:
-    def test_counts_distinct_values_including_null(self):
-        source_lf = pl.LazyFrame({"a": ["x", "y", None, "x"], "b": [1, 1, 1, 1]})
-
-        result = job.n_unique_lf(source_lf, "a").collect()
-
-        assert result.item() == 3
-
-
-class TestUniqueCountEquals:
-    @pytest.mark.parametrize(
-        "distinct_count, expected, passes",
-        [
-            pytest.param(3, 3, True, id="matches"),
-            pytest.param(2, 3, False, id="fewer_than_expected"),
-            pytest.param(4, 3, False, id="more_than_expected"),
-        ],
-    )
-    def test_passes_only_when_count_matches(
-        self, distinct_count: int, expected: int, passes: bool
-    ):
-        distinct_count_df = pl.DataFrame({"a": [distinct_count]})
-
-        assert job.unique_count_equals(expected, distinct_count_df) is passes
-
-
-class TestNullCountsLf:
-    def test_counts_nulls_in_each_column(self):
-        source_lf = pl.LazyFrame(
-            {"fewer": [1, None, 3], "more": [None, None, 3], "other": [1, 2, 3]}
-        )
-
-        result = job.null_counts_lf(source_lf, "fewer", "more").collect()
-
-        assert result.to_dicts() == [{"fewer_nulls": 1, "more_nulls": 2}]
-
-
-class TestHasFewerNulls:
-    @pytest.mark.parametrize(
-        "fewer_nulls, more_nulls, passes",
-        [
-            pytest.param(1, 2, True, id="fewer"),
-            pytest.param(2, 2, False, id="equal"),
-            pytest.param(3, 2, False, id="more"),
-        ],
-    )
-    def test_passes_only_when_strictly_fewer(
-        self, fewer_nulls: int, more_nulls: int, passes: bool
-    ):
-        null_counts_df = pl.DataFrame(
-            {"fewer_nulls": [fewer_nulls], "more_nulls": [more_nulls]}
-        )
-
-        assert job.has_fewer_nulls(null_counts_df) is passes
-
-
 class TestEstimatesPercentageExpressions:
     expected_lf = pl.LazyFrame(
         schema={

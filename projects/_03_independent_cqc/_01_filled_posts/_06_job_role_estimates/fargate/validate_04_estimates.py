@@ -258,40 +258,40 @@ def other_validation(
         # distinct values
         .specially(
             partial(
-                unique_count_equals,
+                vl.unique_count_equals,
                 CatValues.ascwds_job_role_ratios_merged_source_column_values.count_of_categorical_values,
             ),
-            pre=lambda source_lf: n_unique_lf(
+            pre=lambda source_lf: vl.n_unique_lf(
                 source_lf, IndCqcColumns.ascwds_job_role_ratios_merged_source
             ),
             brief=f"{IndCqcColumns.ascwds_job_role_ratios_merged_source} should have exactly {CatValues.ascwds_job_role_ratios_merged_source_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
             partial(
-                unique_count_equals,
+                vl.unique_count_equals,
                 CatValues.primary_service_type_column_values.count_of_categorical_values,
             ),
-            pre=lambda source_lf: n_unique_lf(
+            pre=lambda source_lf: vl.n_unique_lf(
                 source_lf, IndCqcColumns.primary_service_type
             ),
             brief=f"{IndCqcColumns.primary_service_type} should have exactly {CatValues.primary_service_type_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
             partial(
-                unique_count_equals,
+                vl.unique_count_equals,
                 CatValues.main_job_role_labels_column_values.count_of_categorical_values,
             ),
-            pre=lambda source_lf: n_unique_lf(
+            pre=lambda source_lf: vl.n_unique_lf(
                 source_lf, IndCqcColumns.main_job_role_clean_labelled
             ),
             brief=f"{IndCqcColumns.main_job_role_clean_labelled} should have exactly {CatValues.main_job_role_labels_column_values.count_of_categorical_values} distinct values",
         )
         .specially(
             partial(
-                unique_count_equals,
+                vl.unique_count_equals,
                 CatValues.main_job_group_labels_column_values.count_of_categorical_values,
             ),
-            pre=lambda source_lf: n_unique_lf(
+            pre=lambda source_lf: vl.n_unique_lf(
                 source_lf, IndCqcColumns.main_job_group_labelled
             ),
             brief=f"{IndCqcColumns.main_job_group_labelled} should have exactly {CatValues.main_job_group_labels_column_values.count_of_categorical_values} distinct values",
@@ -377,8 +377,8 @@ def other_validation(
             brief="ascwds_job_role_counts must be null where job_role_filtering_rule is not populated",
         )
         .specially(
-            has_fewer_nulls,
-            pre=lambda source_lf: null_counts_lf(
+            vl.has_fewer_nulls,
+            pre=lambda source_lf: vl.null_counts_lf(
                 source_lf,
                 IndCqcColumns.imputed_ascwds_job_role_counts,
                 IndCqcColumns.ascwds_job_role_counts,
@@ -386,8 +386,8 @@ def other_validation(
             brief="imputed_ascwds_job_role_counts should have fewer null values than ascwds_job_role_counts",
         )
         .specially(
-            has_fewer_nulls,
-            pre=lambda source_lf: null_counts_lf(
+            vl.has_fewer_nulls,
+            pre=lambda source_lf: vl.null_counts_lf(
                 source_lf,
                 IndCqcColumns.imputed_ascwds_job_role_ratios,
                 IndCqcColumns.ascwds_job_role_ratios,
@@ -459,70 +459,6 @@ def other_validation(
         .interrogate()
     )
     vl.write_reports(validation, bucket_name, f"{reports_path}other_validation/")
-
-
-def n_unique_lf(source_lf: pl.LazyFrame, column: str) -> pl.LazyFrame:
-    """Counts the distinct values (including null) in a column.
-
-    Lazy, so only `column` is read from the source.
-
-    Args:
-        source_lf (pl.LazyFrame): the lazy source dataset
-        column (str): the column to count distinct values in
-
-    Returns:
-        pl.LazyFrame: a single-value frame holding the distinct count
-    """
-    return source_lf.select(pl.col(column).n_unique())
-
-
-def unique_count_equals(expected: int, distinct_count_df: pl.DataFrame) -> bool:
-    """Checks a distinct count matches the expected value.
-
-    `expected` comes first so `partial` binds it positionally, leaving pointblank's
-    `specially` a single-parameter callable.
-
-    Args:
-        expected (int): the expected distinct count
-        distinct_count_df (pl.DataFrame): single-value frame from `n_unique_lf`
-
-    Returns:
-        bool: True if the distinct count equals `expected`
-    """
-    return distinct_count_df.item() == expected
-
-
-def null_counts_lf(
-    source_lf: pl.LazyFrame, fewer_nulls_column: str, more_nulls_column: str
-) -> pl.LazyFrame:
-    """Counts the nulls in two columns.
-
-    Lazy, so only the two columns are read from the source.
-
-    Args:
-        source_lf (pl.LazyFrame): the lazy source dataset
-        fewer_nulls_column (str): the column expected to have fewer nulls
-        more_nulls_column (str): the column expected to have more nulls
-
-    Returns:
-        pl.LazyFrame: a single-row frame with `fewer_nulls` and `more_nulls` counts
-    """
-    return source_lf.select(
-        pl.col(fewer_nulls_column).null_count().alias("fewer_nulls"),
-        pl.col(more_nulls_column).null_count().alias("more_nulls"),
-    )
-
-
-def has_fewer_nulls(null_counts_df: pl.DataFrame) -> bool:
-    """Checks the first column has strictly fewer nulls than the second.
-
-    Args:
-        null_counts_df (pl.DataFrame): single-row frame from `null_counts_lf`
-
-    Returns:
-        bool: True if `fewer_nulls` is less than `more_nulls`
-    """
-    return null_counts_df["fewer_nulls"].item() < null_counts_df["more_nulls"].item()
 
 
 def difference_within_drift_tolerance_expr() -> pl.Expr:
