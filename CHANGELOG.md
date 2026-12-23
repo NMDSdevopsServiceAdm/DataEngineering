@@ -28,6 +28,7 @@ All notable changes to this project will be documented in this file.
 - Fixed the job role rolling ratio sometimes being a tiny negative number by summing as Float64 and clipping to 0 to 1.
 - Fixed ASC-WDS worker raw data validation running out of memory by scanning the data lazily.
 - Fixed the CQC locations delta flatten validation failing the task by removing its invalid `relationships_types` check, as that column legitimately holds nulls and empty lists.
+- Fixed the CQC API delta-to-full conversion failing when nested struct fields differ between the existing full snapshot and new delta data.
 
 
 ## [v2026.11.0] - 15/12/2026

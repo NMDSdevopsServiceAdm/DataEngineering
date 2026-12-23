@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 import polars as pl
 import polars.testing as pl_testing
+import pytest
 
 from projects._01_ingest.cqc_api.fargate.utils import convert_delta_to_full_utils as job
 from projects._01_ingest.unittest_data.polars_ingest_test_file_data import (
@@ -78,27 +79,32 @@ class LoadLatestSnapshotTests(unittest.TestCase):
         pl_testing.assert_frame_equal(returned_lf, expected_lf)
 
 
-class CreateFullSnapshotTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.full_lf = pl.LazyFrame(
-            data=Data.create_full_snapshot_full_lf,
-            schema=Schemas.create_full_snapshot_schema,
-        )
-        self.delta_lf = pl.LazyFrame(
-            data=Data.create_full_snapshot_delta_lf,
-            schema=Schemas.create_full_snapshot_schema,
-        )
-        self.primary_key = CQCLClean.location_id
+@pytest.fixture
+def full_lf() -> pl.LazyFrame:
+    return pl.LazyFrame(
+        data=Data.create_full_snapshot_full_lf,
+        schema=Schemas.create_full_snapshot_schema,
+    )
 
-    def test_returns_delta_lf_when_full_lf_is_none(self):
-        returned_lf = job.create_full_snapshot(None, self.delta_lf, self.primary_key)
 
-        pl_testing.assert_frame_equal(returned_lf, self.delta_lf)
+@pytest.fixture
+def delta_lf() -> pl.LazyFrame:
+    return pl.LazyFrame(
+        data=Data.create_full_snapshot_delta_lf,
+        schema=Schemas.create_full_snapshot_schema,
+    )
 
-    def test_merges_lfs_and_retains_latest_data_for_each_location(self):
-        returned_lf = job.create_full_snapshot(
-            self.full_lf, self.delta_lf, self.primary_key
-        )
+
+class TestCreateFullSnapshot:
+    def test_returns_delta_when_no_full(self, delta_lf: pl.LazyFrame):
+        returned_lf = job.create_full_snapshot(None, delta_lf, CQCLClean.location_id)
+
+        pl_testing.assert_frame_equal(returned_lf, delta_lf)
+
+    def test_keeps_latest_record_per_key(
+        self, full_lf: pl.LazyFrame, delta_lf: pl.LazyFrame
+    ):
+        returned_lf = job.create_full_snapshot(full_lf, delta_lf, CQCLClean.location_id)
 
         expected_lf = pl.LazyFrame(
             data=Data.expected_create_full_snapshot_lf,
@@ -106,9 +112,73 @@ class CreateFullSnapshotTests(unittest.TestCase):
         )
 
         pl_testing.assert_frame_equal(
-            returned_lf.sort(self.primary_key),
-            expected_lf.sort(self.primary_key),
+            returned_lf.sort(CQCLClean.location_id),
+            expected_lf.sort(CQCLClean.location_id),
         )
+
+    def test_merges_when_snapshot_structs_differ_from_delta(self):
+        full_lf = pl.LazyFrame(
+            {"id": ["a"], "s": [{"x": "1", "y": "2"}], "l": [[{"p": "1", "q": "2"}]]}
+        )
+        delta_lf = pl.LazyFrame(
+            {
+                "id": ["b"],
+                "s": [{"x": "1", "y": "2", "z": "3"}],
+                "l": [[{"q": "2", "p": "1"}]],
+            }
+        )
+
+        returned_lf = job.create_full_snapshot(full_lf, delta_lf, "id")
+
+        assert returned_lf.sort("id").collect().to_dicts() == [
+            {
+                "id": "a",
+                "s": {"x": "1", "y": "2", "z": None},
+                "l": [{"q": "2", "p": "1"}],
+            },
+            {
+                "id": "b",
+                "s": {"x": "1", "y": "2", "z": "3"},
+                "l": [{"q": "2", "p": "1"}],
+            },
+        ]
+
+
+class TestAlignToDeltaSchema:
+    def test_raises_when_columns_differ(self):
+        full_lf = pl.LazyFrame({"id": ["a"]})
+        delta_lf = pl.LazyFrame({"id": ["a"], "extra": ["b"]})
+
+        with pytest.raises(ValueError, match="columns differ"):
+            job.align_to_delta_schema(full_lf, delta_lf)
+
+    def test_raises_when_non_struct_dtype_differs(self):
+        full_lf = pl.LazyFrame({"id": ["a"], "n": ["not_a_number"]})
+        delta_lf = pl.LazyFrame({"id": ["a"], "n": [1]})
+
+        with pytest.raises(ValueError, match="Non-struct dtype mismatch"):
+            job.align_to_delta_schema(full_lf, delta_lf)
+
+    def test_matches_delta_column_order(self):
+        full_lf = pl.LazyFrame({"b": [1], "a": [2]})
+        delta_lf = pl.LazyFrame({"a": [2], "b": [1]})
+
+        returned_lf = job.align_to_delta_schema(full_lf, delta_lf)
+
+        assert returned_lf.collect_schema().names() == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    "dtype, expected",
+    [
+        (pl.Struct({"a": pl.String}), True),
+        (pl.List(pl.Struct({"a": pl.String})), True),
+        (pl.List(pl.String), False),
+        (pl.String, False),
+    ],
+)
+def test_is_struct_based(dtype: pl.DataType, expected: bool):
+    assert job.is_struct_based(dtype) is expected
 
 
 class ApplyPartitionsTests(unittest.TestCase):

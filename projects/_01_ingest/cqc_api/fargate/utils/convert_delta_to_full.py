@@ -40,7 +40,6 @@ def convert_delta_to_full(
 
     # Scan delta flattened data in LazyFrame format
     entire_delta_lf = utils.scan_parquet(delta_source)
-    expected_schema = entire_delta_lf.collect_schema()
     print("Delta dataset LazyFrame read in")
 
     dates_to_process, processed_dates = cUtils.allocate_import_dates(
@@ -60,7 +59,6 @@ def convert_delta_to_full(
 
         merged_lf = cUtils.create_full_snapshot(full_lf, delta_lf, primary_key)
         merged_lf = cUtils.apply_partitions(merged_lf, delta_import_date)
-        merged_lf = merged_lf.cast(expected_schema)
 
         utils.sink_to_parquet(
             merged_lf,

@@ -54,11 +54,72 @@ def load_latest_snapshot(
     return latest_lf
 
 
+def is_struct_based(dtype: pl.DataType) -> bool:
+    """
+    Check whether a dtype is a Struct or a List of Structs.
+
+    Args:
+        dtype (pl.DataType): Polars dtype to check.
+
+    Returns:
+        bool: True if the dtype is a Struct or List(Struct).
+    """
+    if isinstance(dtype, pl.List):
+        dtype = dtype.inner
+    return isinstance(dtype, pl.Struct)
+
+
+def align_to_delta_schema(
+    full_lf: pl.LazyFrame, delta_lf: pl.LazyFrame
+) -> pl.LazyFrame:
+    """
+    Align the full snapshot's columns and nested struct fields to the delta schema.
+
+    Struct fields are matched by name: fields missing from the snapshot become null
+    and snapshot-only fields are dropped. Only schema metadata is read, so the
+    frame stays lazy.
+
+    Args:
+        full_lf (pl.LazyFrame): Existing full snapshot.
+        delta_lf (pl.LazyFrame): Delta data whose schema is the target.
+
+    Returns:
+        pl.LazyFrame: Snapshot with the same columns, order and dtypes as delta_lf.
+
+    Raises:
+        ValueError: If the column names differ, or a column differs in dtype but is
+            not a Struct or List of Structs (a non-strict cast would silently null it).
+    """
+    full_schema = full_lf.collect_schema()
+    delta_schema = delta_lf.collect_schema()
+
+    if set(full_schema.names()) != set(delta_schema.names()):
+        raise ValueError(
+            "Full and delta columns differ: "
+            f"{set(full_schema.names()) ^ set(delta_schema.names())}"
+        )
+
+    changed_dtypes = {
+        name: dtype
+        for name, dtype in delta_schema.items()
+        if full_schema[name] != dtype
+    }
+    unsafe_columns = [
+        name for name, dtype in changed_dtypes.items() if not is_struct_based(dtype)
+    ]
+    if unsafe_columns:
+        raise ValueError(f"Non-struct dtype mismatch in columns: {unsafe_columns}")
+
+    return full_lf.select(delta_schema.names()).cast(changed_dtypes, strict=False)
+
+
 def create_full_snapshot(
     full_lf: pl.LazyFrame | None, delta_lf: pl.LazyFrame, primary_key: str
 ) -> pl.LazyFrame:
     """
     Merge delta into full snapshot, keeping latest record per primary_key.
+
+    The snapshot is aligned to the delta schema first (see `align_to_delta_schema`).
 
     Args:
         full_lf (pl.LazyFrame | None): Existing full flattened LazyFrame or None if first snapshot.
@@ -70,6 +131,8 @@ def create_full_snapshot(
     """
     if full_lf is None:
         return delta_lf
+
+    full_lf = align_to_delta_schema(full_lf, delta_lf)
 
     return pl.concat([full_lf, delta_lf]).unique(subset=[primary_key], keep="last")
 
