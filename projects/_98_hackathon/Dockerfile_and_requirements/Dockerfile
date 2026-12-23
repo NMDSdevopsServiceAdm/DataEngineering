@@ -12,15 +12,15 @@ COPY docker_requirements/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Shared libraries
-COPY projects/_98_hackathon/fargate/utils /app/projects/_98_hackathon/fargate/utils
-COPY projects/_01_ingest/cqc_api/fargate/utils/postcode_matcher.py /app/projects/_01_ingest/cqc_api/fargate/utils/postcode_matcher.py
-COPY polars_utils /app/polars_utils
-COPY utils/file_utils.py /app/utils/file_utils.py
-COPY utils/column_names /app/utils/column_names/
-COPY utils/column_values /app/utils/column_values/
-COPY utils/value_labels /app/utils/value_labels
+COPY --link projects/_98_hackathon/fargate/utils /app/projects/_98_hackathon/fargate/utils
+COPY --link projects/_01_ingest/cqc_api/fargate/utils/postcode_matcher.py /app/projects/_01_ingest/cqc_api/fargate/utils/postcode_matcher.py
+COPY --link polars_utils /app/polars_utils
+COPY --link utils/file_utils.py /app/utils/file_utils.py
+COPY --link utils/column_names /app/utils/column_names/
+COPY --link utils/column_values /app/utils/column_values/
+COPY --link utils/value_labels /app/utils/value_labels
 
 # Copy python jobs to WORKDIR
-COPY projects/_98_hackathon/fargate/_01_worker_turnover.py /app/_01_worker_turnover.py
+COPY --link projects/_98_hackathon/fargate/_01_worker_turnover.py /app/_01_worker_turnover.py
 
 ENTRYPOINT ["python"]
