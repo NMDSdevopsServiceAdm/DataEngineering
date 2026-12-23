@@ -82,12 +82,14 @@ EXPECTED_SCHEMA = pb.Schema(
         IndCQC.main_job_role_clean_labelled: str(CategoricalColumnTypes.JobRoleCatType),
         IndCQC.main_job_group_labelled: str(CategoricalColumnTypes.JobGroupCatType),
         IndCQC.estimate_filled_posts_by_job_role: "Float32",
-        IndCQC.current_cssr: "Categorical",
-        IndCQC.current_region: "Categorical",
-        IndCQC.current_icb: "Categorical",
-        IndCQC.current_rural_urban_indicator_2011: "Categorical",
-        IndCQC.current_lsoa21: "Categorical",
-        IndCQC.current_msoa21: "Categorical",
+        IndCQC.current_cssr: str(CategoricalColumnTypes.OnsCssrCatType),
+        IndCQC.current_region: str(CategoricalColumnTypes.OnsRegionCatType),
+        IndCQC.current_icb: str(CategoricalColumnTypes.OnsIcbCatType),
+        IndCQC.current_rural_urban_indicator_2011: str(
+            CategoricalColumnTypes.OnsRuralUrbanInd11EnumType
+        ),
+        IndCQC.current_lsoa21: str(CategoricalColumnTypes.OnsLsoa21CatType),
+        IndCQC.current_msoa21: str(CategoricalColumnTypes.OnsMsoa21CatType),
         IndCQC.ct_care_home_total_employed_imputed: "Float32",
         IndCQC.ct_non_res_care_workers_employed_imputed: "Float32",
     }

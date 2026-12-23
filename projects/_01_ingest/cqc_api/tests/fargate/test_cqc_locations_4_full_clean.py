@@ -1,7 +1,15 @@
 import unittest
 from unittest.mock import ANY, Mock, call, patch
 
+import polars as pl
+
 import projects._01_ingest.cqc_api.fargate.cqc_locations_4_full_clean as job
+from utils.column_names.cleaned_data_files.cqc_location_cleaned import (
+    CqcLocationCleanedColumns as CQCLClean,
+)
+from utils.column_names.cleaned_data_files.ons_cleaned import (
+    OnsCleanedColumns as ONSClean,
+)
 
 PATCH_PATH = "projects._01_ingest.cqc_api.fargate.cqc_locations_4_full_clean"
 
@@ -16,6 +24,7 @@ class CqcLocationsFullCleanTests(unittest.TestCase):
     mock_cqc_locations_data = Mock(name="cqc_locations_data")
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.cUtils.cast_to_final_types")
     @patch(f"{PATCH_PATH}.pmUtils.run_postcode_matching")
     @patch(f"{PATCH_PATH}.cUtils.classify_specialisms")
     @patch(f"{PATCH_PATH}.cUtils.add_related_location_column")
@@ -48,6 +57,7 @@ class CqcLocationsFullCleanTests(unittest.TestCase):
         add_related_location_column_mock: Mock,
         classify_specialisms_mock: Mock,
         run_postcode_matching_mock: Mock,
+        cast_to_final_types_mock: Mock,
         sink_to_parquet_mock: Mock,
     ):
         job.main(
@@ -80,4 +90,5 @@ class CqcLocationsFullCleanTests(unittest.TestCase):
         add_related_location_column_mock.assert_called_once()
         classify_specialisms_mock.assert_called_once()
         run_postcode_matching_mock.assert_called_once()
+        cast_to_final_types_mock.assert_called_once()
         sink_to_parquet_mock.assert_called_once_with(ANY, self.TEST_REG_DESTINATION)

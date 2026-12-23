@@ -255,7 +255,7 @@ def populate_missing_care_home_number_of_beds(lf: pl.LazyFrame) -> pl.LazyFrame:
         pl.col(IndCQC.number_of_beds)
         .filter(known_beds)
         .mean()
-        .cast(pl.Int64)
+        .cast(pl.Int16)
         .over(IndCQC.location_id)
     )
     return lf.with_columns(
@@ -282,6 +282,7 @@ def calculate_care_home_status_count(lf: pl.LazyFrame) -> pl.LazyFrame:
         .unique()
         .len()
         .over(IndCQC.location_id)
+        .cast(pl.Int16)
         .alias(IndCQC.care_home_status_count)
     )
 

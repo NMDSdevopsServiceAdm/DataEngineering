@@ -79,8 +79,8 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
     columns.update(slv_columns.items())  # Add job role columns.
     columns.update(
         {
-            ASCWPClean.total_staff_bounded: "Int32",
-            ASCWPClean.worker_records_bounded: "Int32",
+            ASCWPClean.total_staff_bounded: "Int16",
+            ASCWPClean.worker_records_bounded: "Int16",
         }
     )  # Add columns created after job role cols are joined.
     EXPECTED_SCHEMA = pb.Schema(columns)

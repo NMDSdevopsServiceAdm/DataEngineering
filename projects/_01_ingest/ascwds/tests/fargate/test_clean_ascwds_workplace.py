@@ -131,3 +131,24 @@ class TestLegacyJobRolesDict:
         }
 
         assert job.legacy_job_roles_dict == expected_dict
+
+
+class TestMainOutputTypes:
+    @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.utils.discover_combined_schema")
+    @patch(f"{PATCH_PATH}.utils.scan_parquet")
+    def test_writes_bounded_staff_counts_as_int16(
+        self,
+        scan_parquet_mock: Mock,
+        discover_combined_schema_mock: Mock,
+        sink_to_parquet_mock: Mock,
+    ):
+        scan_parquet_mock.return_value = pl.LazyFrame(schema=job.WORKPLACE_SCHEMA)
+        discover_combined_schema_mock.return_value = job.WORKPLACE_SCHEMA
+
+        job.main("source", "cleaned", "sfc_internal")
+
+        cleaned_lf = sink_to_parquet_mock.call_args_list[1].args[0]
+        schema = cleaned_lf.collect_schema()
+        assert schema[f"{AWPClean.total_staff}_bounded"] == pl.Int16
+        assert schema[f"{AWPClean.worker_records}_bounded"] == pl.Int16

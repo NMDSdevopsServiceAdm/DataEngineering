@@ -33,6 +33,7 @@ def main(full_flattened_source: str, full_cleaned_destination: str) -> None:
             selected_columns=cqc_provider_cols_to_import,
         )
         .with_columns(
+            pl.col(CQCPClean.provider_id).cast(CategoricalColumnTypes.ProviderCatType),
             pl.col(CQCPClean.type).cast(CategoricalColumnTypes.ProviderTypeCatType),
             pl.col(CQCPClean.registration_status).cast(
                 CategoricalColumnTypes.RegistrationStatusEnumType

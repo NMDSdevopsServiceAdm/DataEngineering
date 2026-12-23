@@ -111,7 +111,7 @@ EXPECTED_SCHEMA = pb.Schema(
         Pub.period_label_short: "String",
         Pub.period_label_long: "String",
         IndCQC.main_job_role_clean_labelled: str(CategoricalColumnTypes.JobRoleCatType),
-        IndCQC.current_region: "Categorical",
+        IndCQC.current_region: str(CategoricalColumnTypes.OnsRegionCatType),
         IndCQC.primary_service_type: "Categorical",
         Pub.unfiltered_filled_posts: "Float32",
         Pub.unfiltered_locationid_count: "UInt32",

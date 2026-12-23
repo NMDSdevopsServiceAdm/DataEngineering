@@ -249,9 +249,9 @@ def main(
     min_bound = 1
 
     workplace_lf = workplace_lf.with_columns(
-        expr.null_outside_bounds(columns_to_bound, lower=min_bound).name.suffix(
-            "_bounded"
-        )
+        expr.null_outside_bounds(columns_to_bound, lower=min_bound)
+        .cast(pl.Int16)
+        .name.suffix("_bounded")
     )
 
     workplace_lf = wUtils.merge_legacy_job_role_columns(

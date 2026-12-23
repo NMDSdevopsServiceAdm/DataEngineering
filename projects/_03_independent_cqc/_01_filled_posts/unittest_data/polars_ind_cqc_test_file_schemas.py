@@ -243,7 +243,7 @@ class MergeIndCQCSchemas:
         [
             (CQCLClean.location_id, pl.String()),
             (CQCLClean.cqc_location_import_date, pl.Date()),
-            (CQCLClean.care_home, pl.String()),
+            (CQCLClean.care_home, CatColType.CareHomeEnumType),
             (CQCLClean.cqc_sector, CatColType.CqcSectorEnumType),
             (CQCLClean.dormancy, CatColType.DormancyEnumType),
             (CQCLClean.primary_service_type, CatColType.PrimaryServiceEnumType),
@@ -269,7 +269,7 @@ class MergeIndCQCSchemas:
         [
             (CQCPIRClean.location_id, pl.String()),
             (CQCPIRClean.cqc_pir_import_date, pl.Date()),
-            (CQCPIRClean.care_home, pl.String()),
+            (CQCPIRClean.care_home, CatColType.CareHomeEnumType),
             ("pir_col", pl.String()),
         ]
     )
@@ -284,7 +284,7 @@ class MergeIndCQCSchemas:
         [
             (CTNRClean.cqc_id, pl.String()),
             (CTNRClean.ct_non_res_import_date, pl.Date()),
-            (CQCPIRClean.care_home, pl.String()),
+            (CQCPIRClean.care_home, CatColType.CareHomeEnumType),
             ("ct_non_res_col", pl.String()),
         ]
     )
@@ -292,7 +292,7 @@ class MergeIndCQCSchemas:
         [
             (CTCHClean.cqc_id, pl.String()),
             (CTCHClean.ct_care_home_import_date, pl.Date()),
-            (CQCPIRClean.care_home, pl.String()),
+            (CQCPIRClean.care_home, CatColType.CareHomeEnumType),
             ("ct_care_home_col", pl.String()),
         ]
     )
@@ -604,7 +604,7 @@ class CleanIndCQCSchema:
             (IndCQC.location_id, pl.String()),
             (IndCQC.cqc_location_import_date, pl.Date()),
             (IndCQC.care_home, pl.String()),
-            (IndCQC.number_of_beds, pl.Int64()),
+            (IndCQC.number_of_beds, pl.Int16()),
         ]
     )
 
@@ -659,7 +659,7 @@ class CleanIndCQCSchema:
     expected_calculate_care_home_status_count_schema = pl.Schema(
         [
             *calculate_care_home_status_count_schema.items(),
-            (IndCQC.care_home_status_count, pl.UInt32()),
+            (IndCQC.care_home_status_count, pl.Int16()),
         ]
     )
 

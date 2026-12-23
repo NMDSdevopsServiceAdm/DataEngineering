@@ -359,11 +359,6 @@ def coalesce_with_source_labels(
     return (val_expr, label_expr.alias(f"{name}_source"))
 
 
-def cast_to_schema(schema: dict[str, pl.DataType]) -> list[pl.Expr]:
-    """Cast columns to given schema."""
-    return [pl.col(c).cast(dtype) for c, dtype in schema.items()]
-
-
 def nullify_ct_values_previous_to_first_submission(columns: list) -> list[pl.Expr]:
     """
     Nullifies Capacity Tracker (CT) values for all import dates prior to 2021-5-1.
