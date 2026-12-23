@@ -497,6 +497,44 @@ class TestNormaliseStructs:
             }
         ]
 
+    def test_nested_keys_are_in_schema_order(self):
+        record = {
+            "ratings": [
+                {
+                    "overall": {"people": [{"last": "L", "first": "F"}], "rating": "r"},
+                    "date": "d",
+                }
+            ]
+        }
+
+        returned = cqc.normalise_structs(record, NESTED_SCHEMA)
+
+        rating = returned["ratings"][0]
+        assert list(rating) == ["date", "overall"]
+        assert list(rating["overall"]) == ["rating", "summary", "people"]
+        assert list(rating["overall"]["people"][0]) == ["first", "last"]
+
+    def test_collects_dropped_nested_fields_with_sample(self):
+        record = {
+            "ratings": [{"overall": {"rating": "r", "new": 1, "people": [{"x": "y"}]}}]
+        }
+        extra_fields = {}
+
+        cqc.normalise_structs(record, NESTED_SCHEMA, extra_fields)
+
+        assert extra_fields == {
+            "ratings.overall.new": 1,
+            "ratings.overall.people.x": "y",
+        }
+
+    def test_collects_nothing_when_no_fields_dropped(self):
+        record = {"address": {"line1": "1", "postcode": "AB1"}}
+        extra_fields = {}
+
+        cqc.normalise_structs(record, ADDRESS_SCHEMA, extra_fields)
+
+        assert extra_fields == {}
+
     def test_missing_nested_values_stay_null(self):
         record = {"ratings": [{"date": "d", "overall": None}]}
 
@@ -561,22 +599,21 @@ class TestNormaliseNestedValue:
         assert returned == {"items": [{"a": None, "b": "2"}]}
 
 
-class BuildDataframeFromApi(CqcApiTests):
-    def setUp(self) -> None:
-        self.COMBINED_SCHEMA = {
-            "id": pl.Utf8,
-            "count": pl.Int64,
-            "address": pl.Struct(
-                [pl.Field("line1", pl.Utf8), pl.Field("postcode", pl.Utf8)]
-            ),
-            "contacts": pl.List(
-                pl.Struct([pl.Field("name", pl.Utf8), pl.Field("phone", pl.Utf8)])
-            ),
-        }
+class TestBuildDataframeFromApi:
+    COMBINED_SCHEMA = {
+        "id": pl.Utf8,
+        "count": pl.Int64,
+        "address": pl.Struct(
+            [pl.Field("line1", pl.Utf8), pl.Field("postcode", pl.Utf8)]
+        ),
+        "contacts": pl.List(
+            pl.Struct([pl.Field("name", pl.Utf8), pl.Field("phone", pl.Utf8)])
+        ),
+    }
 
     def test_empty_generator_returns_empty_df_with_schema(self):
         schema = {"id": pl.Utf8, "count": pl.Int64}
-        df = cqc.build_dataframe_from_api(self.gen(), schema)
+        df = cqc.build_dataframe_from_api(iter([]), schema)
         pl_testing.assert_frame_equal(df, pl.DataFrame(schema=schema))
 
     def test_normalises_scalar_struct_and_list_columns(self):
@@ -611,7 +648,7 @@ class BuildDataframeFromApi(CqcApiTests):
                 "contacts": [],
             },
         ]
-        df = cqc.build_dataframe_from_api(self.gen(*rows), self.COMBINED_SCHEMA)
+        df = cqc.build_dataframe_from_api(iter(rows), self.COMBINED_SCHEMA)
 
         expected = pl.DataFrame(
             {
@@ -658,7 +695,7 @@ class BuildDataframeFromApi(CqcApiTests):
                 "another": 100,
             },
         ]
-        df = cqc.build_dataframe_from_api(self.gen(*rows), self.COMBINED_SCHEMA)
+        df = cqc.build_dataframe_from_api(iter(rows), self.COMBINED_SCHEMA)
 
         pl_testing.assert_series_equal(
             df["new_col"], pl.Series("new_col", ["foo", "bar"])
@@ -672,21 +709,43 @@ class BuildDataframeFromApi(CqcApiTests):
             ),
         )
 
-    def test_schema_drift_logged_once_per_new_column(self):
+    def test_new_column_logged_once(self, capsys: pytest.CaptureFixture):
         schema = {"id": pl.Utf8, "count": pl.Int64}
         rows = [
             {"id": str(i), "count": i, "drift_col": i, "other_new": "x"}
             for i in range(5)
         ]
 
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            cqc.build_dataframe_from_api(self.gen(*rows), schema)
+        cqc.build_dataframe_from_api(iter(rows), schema)
 
-        output = buf.getvalue()
-        self.assertIn("[schema drift]", output)
-        self.assertEqual(output.count("drift_col"), 1)
-        self.assertEqual(output.count("other_new"), 1)
+        output = capsys.readouterr().out
+        assert "[schema drift] New column 'drift_col'" in output
+        assert output.count("drift_col") == 1
+        assert output.count("other_new") == 1
+
+    def test_dropped_nested_field_logged_once_with_path_and_sample(
+        self, capsys: pytest.CaptureFixture
+    ):
+        rows = [
+            {"id": str(i), "address": {"line1": "A", "country": f"UK{i}"}}
+            for i in range(5)
+        ]
+
+        df = cqc.build_dataframe_from_api(iter(rows), self.COMBINED_SCHEMA)
+
+        output = capsys.readouterr().out
+        assert output.count("Nested field 'address.country' not in schema") == 1
+        assert "sample: 'UK0'" in output
+        assert df["address"].struct.fields == ["line1", "postcode"]
+
+    def test_no_nested_drift_logged_when_fields_match_schema(
+        self, capsys: pytest.CaptureFixture
+    ):
+        rows = [{"id": "1", "address": {"line1": "A", "postcode": "B"}}]
+
+        cqc.build_dataframe_from_api(iter(rows), self.COMBINED_SCHEMA)
+
+        assert "Nested field" not in capsys.readouterr().out
 
 
 class DaysToRollbackStartTimestampTest(unittest.TestCase):
