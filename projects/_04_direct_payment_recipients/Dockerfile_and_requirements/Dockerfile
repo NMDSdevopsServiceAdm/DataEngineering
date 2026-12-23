@@ -12,18 +12,18 @@ COPY docker_requirements/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Shared libraries
-COPY projects/_04_direct_payment_recipients/fargate/utils /app/projects/_04_direct_payment_recipients/fargate/utils
-COPY projects/_04_direct_payment_recipients/direct_payments_config.py /app/projects/_04_direct_payment_recipients/direct_payments_config.py
-COPY polars_utils /app/polars_utils
-COPY utils/file_utils.py /app/utils/file_utils.py
-COPY utils/column_names /app/utils/column_names/
-COPY utils/column_values /app/utils/column_values/
-COPY utils/value_labels /app/utils/value_labels
+COPY --link projects/_04_direct_payment_recipients/fargate/utils /app/projects/_04_direct_payment_recipients/fargate/utils
+COPY --link projects/_04_direct_payment_recipients/direct_payments_config.py /app/projects/_04_direct_payment_recipients/direct_payments_config.py
+COPY --link polars_utils /app/polars_utils
+COPY --link utils/file_utils.py /app/utils/file_utils.py
+COPY --link utils/column_names /app/utils/column_names/
+COPY --link utils/column_values /app/utils/column_values/
+COPY --link utils/value_labels /app/utils/value_labels
 
 # Copy python jobs to WORKDIR
-COPY projects/_04_direct_payment_recipients/fargate/_01_merge.py /app/_01_merge.py
-COPY projects/_04_direct_payment_recipients/fargate/_02_estimate.py /app/_02_estimate.py
-COPY projects/_04_direct_payment_recipients/fargate/validate_02_estimate.py /app/validate_02_estimate.py
-COPY projects/_04_direct_payment_recipients/fargate/_03_estimates_by_icb_area.py /app/_03_estimates_by_icb_area.py
+COPY --link projects/_04_direct_payment_recipients/fargate/_01_merge.py /app/_01_merge.py
+COPY --link projects/_04_direct_payment_recipients/fargate/_02_estimate.py /app/_02_estimate.py
+COPY --link projects/_04_direct_payment_recipients/fargate/validate_02_estimate.py /app/validate_02_estimate.py
+COPY --link projects/_04_direct_payment_recipients/fargate/_03_estimates_by_icb_area.py /app/_03_estimates_by_icb_area.py
 
 ENTRYPOINT ["python"]

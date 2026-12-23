@@ -213,7 +213,16 @@ jobs:
             . /tmp/sanitised_branch.env
             # No target list (main, or an absent file) means build everything.
             BAKE_TARGETS=$(cat /tmp/bake/targets 2>/dev/null || echo all)
-            docker buildx bake $BAKE_TARGETS --push
+            BAKE_FLAGS=""
+            if [ "$SANITISED_CIRCLE_BRANCH" != "main" ]; then
+              # The default builder can't import a registry cache. A new one
+              # needs a context to reach the remote engine over TLS.
+              docker context create ci
+              docker buildx create --driver docker-container --use ci
+              # Attestations would leave untagged entries in ECR.
+              BAKE_FLAGS="--provenance=false"
+            fi
+            docker buildx bake $BAKE_TARGETS --push $BAKE_FLAGS
 
   test:
     docker:

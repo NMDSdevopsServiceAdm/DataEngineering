@@ -22,6 +22,7 @@ All notable changes to this project will be documented in this file.
 - Removed repeated Categorical/Enum casts from the ind CQC merge and job role estimates jobs; each column is now cast once, in the clean job that creates it.
 - Cast number of beds, total staff, worker records, job role counts and care home status count to Int16 where they are created. Grouped providers and archived job role metadata history need a one-off migration to the new types.
 - Job role estimate validations now scan data lazily instead of loading the whole table.
+- Branch builds now reuse unchanged Docker layers from ECR.
 - Job role estimate validation distinct-count and fewer-nulls checks, and ASC-WDS worker raw validation's distinct-count check, now read only their own columns.
 - Replaced stage-local out-of-range nulling helpers (capacity tracker, ASC-WDS workplace) with shared `null_outside_bounds` expression in `polars_utils`.
 

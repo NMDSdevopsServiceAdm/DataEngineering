@@ -12,18 +12,18 @@ COPY docker_requirements/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Shared libraries
-COPY polars_utils polars_utils
-COPY utils/file_utils.py /app/utils/file_utils.py
-COPY utils/column_names /app/utils/column_names/
-COPY utils/column_values /app/utils/column_values/
-COPY utils/value_labels /app/utils/value_labels
-COPY projects/_02_sfc_internal/utils /app/projects/_02_sfc_internal/utils
+COPY --link polars_utils polars_utils
+COPY --link utils/file_utils.py /app/utils/file_utils.py
+COPY --link utils/column_names /app/utils/column_names/
+COPY --link utils/column_values /app/utils/column_values/
+COPY --link utils/value_labels /app/utils/value_labels
+COPY --link projects/_02_sfc_internal/utils /app/projects/_02_sfc_internal/utils
 
 # Copy python jobs to WORKDIR
-COPY projects/_02_sfc_internal/_01_cqc_ratings/fargate/*.py .
-COPY projects/_02_sfc_internal/_01_cqc_ratings/fargate/utils /app/projects/_02_sfc_internal/_01_cqc_ratings/fargate/utils
-COPY projects/_02_sfc_internal/_02_cqc_coverage/fargate/*.py .
-COPY projects/_02_sfc_internal/_02_cqc_coverage/fargate/utils /app/projects/_02_sfc_internal/_02_cqc_coverage/fargate/utils
-COPY projects/_02_sfc_internal/_03_reconciliation/fargate/*.py .
+COPY --link projects/_02_sfc_internal/_01_cqc_ratings/fargate/*.py .
+COPY --link projects/_02_sfc_internal/_01_cqc_ratings/fargate/utils /app/projects/_02_sfc_internal/_01_cqc_ratings/fargate/utils
+COPY --link projects/_02_sfc_internal/_02_cqc_coverage/fargate/*.py .
+COPY --link projects/_02_sfc_internal/_02_cqc_coverage/fargate/utils /app/projects/_02_sfc_internal/_02_cqc_coverage/fargate/utils
+COPY --link projects/_02_sfc_internal/_03_reconciliation/fargate/*.py .
 
 ENTRYPOINT ["python"]
