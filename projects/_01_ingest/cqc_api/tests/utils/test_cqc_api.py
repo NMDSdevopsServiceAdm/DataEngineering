@@ -367,125 +367,150 @@ class GetChangesWithinTimeframeTests(CqcApiTests):
         self.assertEqual(result, {"changes": ["1", "2", "3"]})
 
 
-class NormaliseStructsTests(CqcApiTests):
+ADDRESS_SCHEMA = {
+    "address": pl.Struct([pl.Field("line1", pl.Utf8), pl.Field("postcode", pl.Utf8)])
+}
+CONTACTS_SCHEMA = {
+    "contacts": pl.List(
+        pl.Struct([pl.Field("name", pl.Utf8), pl.Field("phone", pl.Utf8)])
+    )
+}
+NESTED_SCHEMA = {
+    "ratings": pl.List(
+        pl.Struct(
+            [
+                pl.Field("date", pl.Utf8),
+                pl.Field(
+                    "overall",
+                    pl.Struct(
+                        [
+                            pl.Field("rating", pl.Utf8),
+                            pl.Field("summary", pl.Utf8),
+                            pl.Field(
+                                "people",
+                                pl.List(
+                                    pl.Struct(
+                                        [
+                                            pl.Field("first", pl.Utf8),
+                                            pl.Field("last", pl.Utf8),
+                                        ]
+                                    )
+                                ),
+                            ),
+                        ]
+                    ),
+                ),
+            ]
+        )
+    )
+}
+
+
+class TestNormaliseStructs:
     def test_adds_missing_struct_fields(self):
-        schema = {
-            "address": pl.Struct(
-                [
-                    pl.Field("line1", pl.Utf8),
-                    pl.Field("postcode", pl.Utf8),
-                ]
-            )
-        }
-
         record = {"address": {"line1": "123 Main St"}}
-        expected = {"address": {"line1": "123 Main St", "postcode": None}}
 
-        returned = cqc.normalise_structs(record, schema)
-        self.assertEqual(returned, expected)
+        returned = cqc.normalise_structs(record, ADDRESS_SCHEMA)
 
-    def test_struct_invalid_or_missing_value_becomes_null_struct(self):
-        schema = {
-            "address": pl.Struct(
-                [pl.Field("line1", pl.Utf8), pl.Field("postcode", pl.Utf8)]
-            )
-        }
-        scenarios = [
-            {"address": None},  # null value
-            {"address": "bad_value"},  # non-dict value
-            {},  # key missing entirely
-        ]
-        for record in scenarios:
-            with self.subTest(record=record):
-                returned = cqc.normalise_structs(record, schema)
-                self.assertEqual(returned["address"], {"line1": None, "postcode": None})
+        assert returned == {"address": {"line1": "123 Main St", "postcode": None}}
 
-    def test_strips_extra_fields_not_in_schema(self):
-        schema = {
-            "address": pl.Struct(
-                [
-                    pl.Field("line1", pl.Utf8),
-                    pl.Field("postcode", pl.Utf8),
-                ]
-            )
-        }
+    @pytest.mark.parametrize("record", [{"address": None}, {"address": "bad"}, {}])
+    def test_invalid_or_missing_struct_becomes_struct_of_nulls(self, record: dict):
+        returned = cqc.normalise_structs(record, ADDRESS_SCHEMA)
 
-        record = {
-            "address": {
-                "line1": "123 Main St",
-                "postcode": "AB1 2CD",
-                "extra": "IGNORE",
-            }
-        }
+        assert returned["address"] == {"line1": None, "postcode": None}
 
-        expected = {"address": {"line1": "123 Main St", "postcode": "AB1 2CD"}}
+    def test_strips_extra_struct_fields(self):
+        record = {"address": {"line1": "1", "postcode": "AB1", "extra": "IGNORE"}}
 
-        returned = cqc.normalise_structs(record, schema)
-        self.assertEqual(returned, expected)
+        returned = cqc.normalise_structs(record, ADDRESS_SCHEMA)
 
-    def test_normalise_structs_keeps_column_not_in_schema(self):
-        schema = {
-            "address": pl.Struct(
-                [
-                    pl.Field("line1", pl.Utf8),
-                    pl.Field("postcode", pl.Utf8),
-                ]
-            )
-        }
+        assert returned == {"address": {"line1": "1", "postcode": "AB1"}}
 
-        record = {
-            "name": "Care Home",
-            "address": {"line1": "123 Main St", "postcode": "AB1 2CD"},
-        }
+    def test_orders_struct_fields_as_schema(self):
+        record = {"address": {"postcode": "AB1", "line1": "1"}}
 
-        returned = cqc.normalise_structs(record, schema)
-        self.assertEqual(returned, record)
+        returned = cqc.normalise_structs(record, ADDRESS_SCHEMA)
 
-    def test_normalise_structs_does_not_change_original_data_type_to_match_schema(self):
+        assert list(returned["address"]) == ["line1", "postcode"]
+
+    def test_keeps_column_not_in_schema(self):
+        record = {"name": "Care Home", "address": {"line1": "1", "postcode": "AB1"}}
+
+        returned = cqc.normalise_structs(record, ADDRESS_SCHEMA)
+
+        assert returned == record
+
+    def test_does_not_cast_values_to_schema_types(self):
         schema = {
             "struct_col": pl.Struct(
-                [
-                    pl.Field("number", pl.Int32),
-                    pl.Field("string_date", pl.Utf8),
-                ]
-            ),
-        }
-
-        record = {
-            "struct_col": {"number": "123", "string_date": "2025-01-01"},
-        }
-
-        returned = cqc.normalise_structs(record, schema)
-        self.assertEqual(returned, record)
-
-    def test_list_of_structs_normalisation(self):
-        schema = {
-            "contacts": pl.List(
-                pl.Struct([pl.Field("name", pl.Utf8), pl.Field("phone", pl.Utf8)])
+                [pl.Field("number", pl.Int32), pl.Field("string_date", pl.Utf8)]
             )
         }
-        scenarios = [
-            (
-                {"contacts": [{"name": "Alice"}]},
-                [{"name": "Alice", "phone": None}],
-            ),  # missing inner field → None
-            ({"contacts": None}, []),  # null list → []
-            (
-                {"contacts": ["not_a_dict"]},
-                [{"name": None, "phone": None}],
-            ),  # non-dict item → null struct
-        ]
-        for record, expected in scenarios:
-            with self.subTest(record=record):
-                returned = cqc.normalise_structs(record, schema)
-                self.assertEqual(returned["contacts"], expected)
+        record = {"struct_col": {"number": "123", "string_date": "2025-01-01"}}
 
-    def test_list_scalar_normalisation(self):
-        schema = {"tags": pl.List(pl.Utf8)}
-        self.assertEqual(
-            cqc.normalise_structs({"tags": ["a", "b"]}, schema)["tags"], ["a", "b"]
-        )
-        self.assertEqual(cqc.normalise_structs({"tags": None}, schema)["tags"], [])
+        returned = cqc.normalise_structs(record, schema)
+
+        assert returned == record
+
+    @pytest.mark.parametrize(
+        "record, expected",
+        [
+            ({"contacts": [{"name": "Alice"}]}, [{"name": "Alice", "phone": None}]),
+            ({"contacts": None}, []),
+            ({"contacts": ["not_a_dict"]}, [{"name": None, "phone": None}]),
+        ],
+    )
+    def test_list_of_structs_is_normalised(self, record: dict, expected: list):
+        returned = cqc.normalise_structs(record, CONTACTS_SCHEMA)
+
+        assert returned["contacts"] == expected
+
+    @pytest.mark.parametrize("value, expected", [(["a", "b"], ["a", "b"]), (None, [])])
+    def test_list_of_scalars_defaults_to_empty_list(self, value, expected):
+        returned = cqc.normalise_structs({"tags": value}, {"tags": pl.List(pl.Utf8)})
+
+        assert returned["tags"] == expected
+
+    def test_nested_structs_are_filled_and_ordered(self):
+        record = {
+            "ratings": [
+                {
+                    "overall": {
+                        "summary": "s",
+                        "people": [{"last": "L", "extra": "x"}],
+                    },
+                }
+            ]
+        }
+
+        returned = cqc.normalise_structs(record, NESTED_SCHEMA)
+
+        assert returned["ratings"] == [
+            {
+                "date": None,
+                "overall": {
+                    "rating": None,
+                    "summary": "s",
+                    "people": [{"first": None, "last": "L"}],
+                },
+            }
+        ]
+
+    def test_missing_nested_values_stay_null(self):
+        record = {"ratings": [{"date": "d", "overall": None}]}
+
+        returned = cqc.normalise_structs(record, NESTED_SCHEMA)
+
+        assert returned["ratings"] == [{"date": "d", "overall": None}]
+
+    def test_nested_output_casts_to_schema_without_error(self):
+        record = {"ratings": [{"overall": {"summary": "s", "rating": "r"}}]}
+        rows = [cqc.normalise_structs(record, NESTED_SCHEMA)]
+
+        df = pl.DataFrame(rows, infer_schema_length=len(rows))
+
+        df.with_columns(pl.col("ratings").cast(NESTED_SCHEMA["ratings"]))
 
 
 class BuildDataframeFromApi(CqcApiTests):

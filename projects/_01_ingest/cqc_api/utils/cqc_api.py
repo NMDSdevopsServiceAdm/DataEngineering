@@ -1,5 +1,5 @@
 import os
-from typing import Generator, List
+from typing import Any, Generator, List
 
 import polars as pl
 import requests
@@ -304,19 +304,45 @@ def get_changes_within_timeframe(
     return response
 
 
+def normalise_nested_value(value: Any, dtype: pl.DataType) -> Any:
+    """
+    Recursively reshape a value to the schema's struct fields, in schema order.
+
+    Missing struct fields become None and extra fields are dropped. Nulls and
+    values that don't match the dtype are returned unchanged.
+
+    Args:
+        value (Any): Raw API value.
+        dtype (pl.DataType): Polars dtype the value should match.
+
+    Returns:
+        Any: Value with every nested struct matching the schema's fields.
+    """
+    if isinstance(dtype, pl.Struct) and isinstance(value, dict):
+        return {
+            field.name: normalise_nested_value(value.get(field.name), field.dtype)
+            for field in dtype.fields
+        }
+    if isinstance(dtype, pl.List) and isinstance(value, list):
+        return [normalise_nested_value(item, dtype.inner) for item in value]
+    return value
+
+
 def normalise_structs(record: dict, schema: dict) -> dict:
     """
     Normalises only the columns defined in schema, leaving all other columns untouched.
 
-    - Struct columns: keep only schema-defined fields, missing fields → None.
-    - List[Struct] columns: normalise each item to schema-defined fields.
+    - Struct columns: nested structs keep only schema-defined fields in schema
+      order, missing fields -> None. A missing or invalid struct becomes a struct of Nones.
+    - List[Struct] columns: each item is normalised the same way. A missing list becomes [],
+      and an invalid item becomes a struct of Nones.
     - List columns: ensure value is a list.
     - Scalar columns: pass through (None if missing).
     - Extra columns not in schema: preserved as-is.
 
     Args:
         record (dict): Single raw API record.
-        schema (dict): Column name → Polars dtype (only known columns).
+        schema (dict): Column name -> Polars dtype (only known columns).
 
     Returns:
         dict: Record with schema columns normalised; extra columns untouched.
@@ -328,21 +354,20 @@ def normalise_structs(record: dict, schema: dict) -> dict:
         value = fixed.get(col)
 
         if isinstance(dtype, pl.Struct):
-            fields = [f.name for f in dtype.fields]
             if isinstance(value, dict):
-                fixed[col] = {f: value.get(f) for f in fields}
+                fixed[col] = normalise_nested_value(value, dtype)
             else:
-                fixed[col] = {f: None for f in fields}
+                fixed[col] = {f.name: None for f in dtype.fields}
 
         elif isinstance(dtype, pl.List):
             if isinstance(dtype.inner, pl.Struct):
-                inner_fields = [f.name for f in dtype.inner.fields]
+                empty_struct = {f.name: None for f in dtype.inner.fields}
                 if isinstance(value, list):
                     fixed[col] = [
                         (
-                            {f: item.get(f) for f in inner_fields}
+                            normalise_nested_value(item, dtype.inner)
                             if isinstance(item, dict)
-                            else {f: None for f in inner_fields}
+                            else empty_struct
                         )
                         for item in value
                     ]
