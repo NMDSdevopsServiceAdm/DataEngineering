@@ -504,13 +504,61 @@ class TestNormaliseStructs:
 
         assert returned["ratings"] == [{"date": "d", "overall": None}]
 
-    def test_nested_output_casts_to_schema_without_error(self):
+    def test_struct_column_normalises_nested_struct(self):
+        schema = {
+            "overall": pl.Struct(
+                [
+                    pl.Field("rating", pl.Utf8),
+                    pl.Field(
+                        "use_of_resources",
+                        pl.Struct(
+                            [pl.Field("summary", pl.Utf8), pl.Field("rating", pl.Utf8)]
+                        ),
+                    ),
+                ]
+            )
+        }
+        record = {"overall": {"use_of_resources": {"rating": "r"}}}
+
+        returned = cqc.normalise_structs(record, schema)
+
+        assert returned["overall"] == {
+            "rating": None,
+            "use_of_resources": {"summary": None, "rating": "r"},
+        }
+
+    def test_built_dataframe_casts_to_schema(self):
         record = {"ratings": [{"overall": {"summary": "s", "rating": "r"}}]}
-        rows = [cqc.normalise_structs(record, NESTED_SCHEMA)]
 
-        df = pl.DataFrame(rows, infer_schema_length=len(rows))
+        df = cqc.build_dataframe_from_api(iter([record]), NESTED_SCHEMA)
 
-        df.with_columns(pl.col("ratings").cast(NESTED_SCHEMA["ratings"]))
+        casted_df = df.with_columns(pl.col("ratings").cast(NESTED_SCHEMA["ratings"]))
+        assert casted_df.schema["ratings"] == NESTED_SCHEMA["ratings"]
+
+
+class TestNormaliseNestedValue:
+    STRUCT = pl.Struct([pl.Field("a", pl.Utf8), pl.Field("b", pl.Utf8)])
+
+    @pytest.mark.parametrize(
+        "dtype, value",
+        [
+            (STRUCT, None),
+            (STRUCT, "bad"),
+            (pl.List(STRUCT), None),
+            (pl.List(STRUCT), []),
+            (pl.List(STRUCT), ["bad"]),
+            (pl.Utf8, "text"),
+        ],
+    )
+    def test_returns_null_and_mismatched_values_unchanged(self, dtype, value):
+        assert cqc.normalise_nested_value(value, dtype) == value
+
+    def test_reshapes_structs_inside_list_inside_struct(self):
+        dtype = pl.Struct([pl.Field("items", pl.List(self.STRUCT))])
+
+        returned = cqc.normalise_nested_value({"items": [{"b": "2"}]}, dtype)
+
+        assert returned == {"items": [{"a": None, "b": "2"}]}
 
 
 class BuildDataframeFromApi(CqcApiTests):

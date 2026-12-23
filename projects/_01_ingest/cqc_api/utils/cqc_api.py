@@ -308,8 +308,9 @@ def normalise_nested_value(value: Any, dtype: pl.DataType) -> Any:
     """
     Recursively reshape a value to the schema's struct fields, in schema order.
 
-    Missing struct fields become None and extra fields are dropped. Nulls and
-    values that don't match the dtype are returned unchanged.
+    Missing struct fields become None and extra fields are dropped. Nested nulls
+    and values that don't match the dtype are returned unchanged, so no data is
+    invented.
 
     Args:
         value (Any): Raw API value.
@@ -332,8 +333,8 @@ def normalise_structs(record: dict, schema: dict) -> dict:
     """
     Normalises only the columns defined in schema, leaving all other columns untouched.
 
-    - Struct columns: nested structs keep only schema-defined fields, in schema
-      order, with missing fields -> None. A missing or invalid struct becomes Nones.
+    - Struct columns: reshaped recursively to schema fields, in schema order, with
+      missing fields -> None. A missing or invalid struct becomes Nones.
     - List[Struct] columns: items are normalised the same way. A missing list
       becomes [] and an invalid item becomes a struct of Nones.
     - List columns: ensure value is a list.
