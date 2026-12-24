@@ -252,6 +252,40 @@ def group_total_and_ratio_exprs(
     return group_total, group_ratio
 
 
+def low_coverage_flag(
+    records: pl.Expr,
+    posts: pl.Expr,
+    partition_by_columns: list[str],
+    cutoff: float,
+    min_posts: float = 1,
+) -> pl.Expr:
+    """
+    Builds a flag for groups whose records are fewer than `cutoff` times their
+    estimated posts.
+
+    Coverage is the group's summed records divided by its summed posts. Only low
+    coverage is flagged: many more records than posts is left alone. Groups with
+    fewer than `min_posts` posts, or null posts, are never flagged, which also
+    keeps the division away from a zero or tiny divisor when the function is
+    reused for another characteristic.
+
+    Args:
+        records (pl.Expr): Per-row count of records for the characteristic.
+        posts (pl.Expr): Per-row estimated posts. Must be a quantity that is
+            additive across the rows of a group.
+        partition_by_columns (list[str]): Columns defining a group.
+        cutoff (float): Coverage below this value is flagged.
+        min_posts (float): Smallest group posts total that can be flagged.
+
+    Returns:
+        pl.Expr: Boolean expression, repeated on every row of its group.
+    """
+    group_posts, coverage = group_total_and_ratio_exprs(
+        records, posts, partition_by_columns
+    )
+    return (group_posts >= min_posts) & (coverage < cutoff)
+
+
 def null_columns_where(
     lf: pl.LazyFrame, flag: pl.Expr, columns_to_null: list[str]
 ) -> pl.LazyFrame:

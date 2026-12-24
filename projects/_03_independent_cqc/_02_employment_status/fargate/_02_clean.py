@@ -10,7 +10,8 @@ def main(
     Cleans the merged employment status data.
 
     Nulls counts, recording why in ascwds_emp_stat_filtering_rule, for: stale
-    workplaces; orgs with too few permanent/temporary or too many "other" staff;
+    workplaces; workplace-months with too few records for their estimated filled
+    posts; orgs with too few permanent/temporary or too many "other" staff;
     workplaces with unstable employee share; and workplace-months with a low
     employee share relative to their workplace's median. Then adds percentage
     shares.
@@ -23,6 +24,7 @@ def main(
 
     lf = cUtils.deduplicate_employment_status_counts(lf)
     lf = cUtils.create_clean_count_columns(lf)
+    lf = cUtils.null_counts_for_low_coverage(lf)
     lf = cUtils.null_counts_for_low_org_ratio(lf)
     lf = cUtils.null_counts_for_high_org_other_share(lf)
     workplace_month_lf = cUtils.calculate_workplace_month_employee_share(lf)

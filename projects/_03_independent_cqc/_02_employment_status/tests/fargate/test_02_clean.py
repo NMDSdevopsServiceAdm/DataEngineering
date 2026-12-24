@@ -18,6 +18,7 @@ class TestMain:
     @patch(f"{PATCH_PATH}.cUtils.calculate_workplace_month_employee_share")
     @patch(f"{PATCH_PATH}.cUtils.null_counts_for_high_org_other_share")
     @patch(f"{PATCH_PATH}.cUtils.null_counts_for_low_org_ratio")
+    @patch(f"{PATCH_PATH}.cUtils.null_counts_for_low_coverage")
     @patch(f"{PATCH_PATH}.cUtils.create_clean_count_columns")
     @patch(f"{PATCH_PATH}.cUtils.deduplicate_employment_status_counts")
     @patch(f"{PATCH_PATH}.utils.scan_parquet")
@@ -26,6 +27,7 @@ class TestMain:
         scan_parquet_mock: Mock,
         deduplicate_employment_status_counts_mock: Mock,
         create_clean_count_columns_mock: Mock,
+        null_low_coverage_mock: Mock,
         null_org_ratio_mock: Mock,
         null_org_other_share_mock: Mock,
         calculate_workplace_month_mock: Mock,
@@ -46,9 +48,10 @@ class TestMain:
         create_clean_count_columns_mock.assert_called_once_with(
             deduplicate_employment_status_counts_mock.return_value
         )
-        null_org_ratio_mock.assert_called_once_with(
+        null_low_coverage_mock.assert_called_once_with(
             create_clean_count_columns_mock.return_value
         )
+        null_org_ratio_mock.assert_called_once_with(null_low_coverage_mock.return_value)
         null_org_other_share_mock.assert_called_once_with(
             null_org_ratio_mock.return_value
         )

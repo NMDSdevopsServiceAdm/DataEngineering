@@ -75,6 +75,40 @@ class TestPercentageShareHorizontal:
         )
 
 
+class TestLowCoverageFlag:
+    def build_lf(self, data: dict, **kwargs) -> pl.LazyFrame:
+        flag = job.low_coverage_flag(
+            pl.col("records"), pl.col("posts"), ["grp"], cutoff=0.3, **kwargs
+        )
+        return pl.LazyFrame(data).select(flag.alias("flag"))
+
+    @pytest.mark.parametrize(
+        "records, posts, expected",
+        [
+            pytest.param([2, 0], [5.0, 5.0], True, id="below_cutoff_is_flagged"),
+            pytest.param([3, 0], [5.0, 5.0], False, id="at_cutoff_is_kept"),
+            pytest.param([40, 0], [5.0, 5.0], False, id="high_coverage_is_kept"),
+            pytest.param([0, 0], [0.5, 0.0], False, id="posts_below_minimum_is_kept"),
+            pytest.param([1, 0], [None, None], None, id="null_posts_is_not_flagged"),
+        ],
+    )
+    def test_flags_every_row_of_a_group_by_group_coverage(
+        self, records, posts, expected
+    ):
+        returned_lf = self.build_lf(
+            {"grp": ["g", "g"], "records": records, "posts": posts},
+        )
+
+        assert returned_lf.collect()["flag"].to_list() == [expected] * 2
+
+    def test_uses_given_minimum_posts(self):
+        returned_lf = self.build_lf(
+            {"grp": ["g"], "records": [0], "posts": [3.0]}, min_posts=5
+        )
+
+        assert returned_lf.collect()["flag"].to_list() == [False]
+
+
 class TestGroupTotalAndRatioExprs:
     def build_lf(self, data: dict) -> pl.LazyFrame:
         total, share = job.group_total_and_ratio_exprs(

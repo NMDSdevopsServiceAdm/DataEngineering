@@ -1361,6 +1361,38 @@ def _raw_counts_input(rows: list[tuple]) -> dict:
     }
 
 
+def _coverage_data(
+    location_id: str | list[str],
+    posts: list[float | None],
+    counts: list[tuple[int | None, ...]],
+    rule: list[str],
+    cqc_dates: list[date] | None = None,
+) -> dict[str, Any]:
+    """Builds coverage rule rows; `counts` holds the five _clean counts per row."""
+    rows = len(posts)
+    cqc_dates = cqc_dates or [CLEAN_UTILS_IMPORT_DATE] * rows
+    return {
+        IndCQC.location_id: (
+            [location_id] * rows if isinstance(location_id, str) else location_id
+        ),
+        IndCQC.cqc_location_import_date: cqc_dates,
+        IndCQC.estimate_filled_posts_by_job_role: posts,
+        EmpStatus.permanent_count_clean: [c[0] for c in counts],
+        EmpStatus.temporary_count_clean: [c[1] for c in counts],
+        EmpStatus.bank_or_pool_count_clean: [c[2] for c in counts],
+        EmpStatus.agency_count_clean: [c[3] for c in counts],
+        EmpStatus.other_count_clean: [c[4] for c in counts],
+        EmpStatus.filtering_rule: rule,
+    }
+
+
+POPULATED = EmploymentStatusFilteringRule.populated
+MISSING_DATA = EmploymentStatusFilteringRule.missing_data
+LOW_COVERAGE = EmploymentStatusFilteringRule.low_coverage
+NULL_COUNTS = (None,) * 5
+SECOND_CQC_DATE = date(2024, 1, 15)
+
+
 @dataclass
 class TestCleanUtilsData:
 
@@ -1848,6 +1880,87 @@ class TestCleanUtilsData:
                     EmploymentStatusFilteringRule.populated,
                 ],
             },
+        ),
+    ]
+
+    null_counts_for_low_coverage_test_cases = [
+        CleanUtilsTestCase(
+            id="keeps_coverage_exactly_at_cutoff",
+            input_data=_coverage_data(
+                "loc1", [5.0, 5.0], [(3, 0, 0, 0, 0), (0,) * 5], [POPULATED] * 2
+            ),
+            expected_data=_coverage_data(
+                "loc1", [5.0, 5.0], [(3, 0, 0, 0, 0), (0,) * 5], [POPULATED] * 2
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="nulls_all_five_counts_below_cutoff_across_job_roles",
+            input_data=_coverage_data(
+                "loc1", [5.0, 5.0], [(1, 0, 0, 0, 1), (0,) * 5], [POPULATED] * 2
+            ),
+            expected_data=_coverage_data(
+                "loc1", [5.0, 5.0], [NULL_COUNTS] * 2, [LOW_COVERAGE] * 2
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="keeps_high_coverage",
+            input_data=_coverage_data(
+                "loc1", [5.0, 5.0], [(30, 0, 0, 0, 0), (0,) * 5], [POPULATED] * 2
+            ),
+            expected_data=_coverage_data(
+                "loc1", [5.0, 5.0], [(30, 0, 0, 0, 0), (0,) * 5], [POPULATED] * 2
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="keeps_workplace_with_posts_below_minimum",
+            input_data=_coverage_data("loc1", [0.5], [(0,) * 5], [POPULATED]),
+            expected_data=_coverage_data("loc1", [0.5], [(0,) * 5], [POPULATED]),
+        ),
+        CleanUtilsTestCase(
+            id="keeps_workplace_with_null_posts",
+            input_data=_coverage_data("loc1", [None], [(1, 0, 0, 0, 0)], [POPULATED]),
+            expected_data=_coverage_data(
+                "loc1", [None], [(1, 0, 0, 0, 0)], [POPULATED]
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="keeps_missing_data_rule_for_months_nulled_by_dedup",
+            input_data=_coverage_data("loc1", [10.0], [NULL_COUNTS], [MISSING_DATA]),
+            expected_data=_coverage_data("loc1", [10.0], [NULL_COUNTS], [MISSING_DATA]),
+        ),
+        CleanUtilsTestCase(
+            id="sums_posts_per_cqc_import_date_not_per_ascwds_month",
+            # The second CQC date repeats the first, so dedup has nulled it.
+            # Summing its posts into the first would give coverage 4 / 20 = 0.2.
+            input_data=_coverage_data(
+                "loc1",
+                [5.0, 5.0, 5.0, 5.0],
+                [(4, 0, 0, 0, 0), (0,) * 5, NULL_COUNTS, NULL_COUNTS],
+                [POPULATED, POPULATED, MISSING_DATA, MISSING_DATA],
+                [CLEAN_UTILS_IMPORT_DATE] * 2 + [SECOND_CQC_DATE] * 2,
+            ),
+            expected_data=_coverage_data(
+                "loc1",
+                [5.0, 5.0, 5.0, 5.0],
+                [(4, 0, 0, 0, 0), (0,) * 5, NULL_COUNTS, NULL_COUNTS],
+                [POPULATED, POPULATED, MISSING_DATA, MISSING_DATA],
+                [CLEAN_UTILS_IMPORT_DATE] * 2 + [SECOND_CQC_DATE] * 2,
+            ),
+        ),
+        CleanUtilsTestCase(
+            id="judges_each_location_separately",
+            input_data=_coverage_data(
+                ["loc1", "loc2"],
+                [10.0, 10.0],
+                [(1, 0, 0, 0, 0), (10, 0, 0, 0, 0)],
+                [POPULATED] * 2,
+            ),
+            expected_data=_coverage_data(
+                ["loc1", "loc2"],
+                [10.0, 10.0],
+                [NULL_COUNTS, (10, 0, 0, 0, 0)],
+                [LOW_COVERAGE, POPULATED],
+            ),
         ),
     ]
 

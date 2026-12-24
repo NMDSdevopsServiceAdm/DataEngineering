@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Added a rule to Employment Status cleaning that nulls counts for a workplace-month where employment status records are under 30% of its estimated filled posts.
 - Added a rule to Employment Status cleaning that nulls counts for organisations where "other" is 50% or more of staff (excluding Shared Lives workplaces).
 - Added a rule to Employment Status cleaning that nulls counts for workplaces with unstable employee share, using each workplace's median employees share.
 - Added a rule to Employment Status cleaning that nulls counts for a single workplace-month with 10 or more staff whose employees share is 50 or more percentage points below its workplace's median.

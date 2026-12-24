@@ -154,6 +154,40 @@ def null_emp_status_counts_and_update_rule(
     )
 
 
+def null_counts_for_low_coverage(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Nulls the _clean counts of a workplace-month whose employment status records
+    are under 30% of its estimated filled posts, and updates
+    ascwds_emp_stat_filtering_rule where still 'populated'.
+
+    Records are the five _clean counts and posts are estimate_filled_posts_by_job_role,
+    each summed across job roles per location and CQC import date. Posts are not
+    summed per ASC-WDS month, as one month can span several CQC import dates.
+    Workplace-months already nulled by dedup have zero records but keep their
+    'missing_data' rule, so they are unchanged.
+
+    Args:
+        lf (pl.LazyFrame): dataset with the _clean counts,
+            estimate_filled_posts_by_job_role and ascwds_emp_stat_filtering_rule.
+
+    Returns:
+        pl.LazyFrame: lf with the _clean counts nulled and the rule updated for
+            flagged workplace-months.
+    """
+    minimum_coverage = 0.30
+
+    return null_emp_status_counts_and_update_rule(
+        lf,
+        cleaningUtils.low_coverage_flag(
+            pl.sum_horizontal(CLEAN_COUNT_COLUMNS),
+            pl.col(IndCQC.estimate_filled_posts_by_job_role),
+            [IndCQC.location_id, IndCQC.cqc_location_import_date],
+            minimum_coverage,
+        ),
+        EmploymentStatusFilteringRule.low_coverage,
+    )
+
+
 def null_counts_for_low_org_ratio(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Nulls an org's _clean counts where its staff total is 10 or more and
