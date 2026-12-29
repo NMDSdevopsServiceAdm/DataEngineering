@@ -215,6 +215,7 @@ def main(
     slv_lf = utils.scan_parquet(workplace_source, schema=combined_schema).select(
         *[AWPClean.establishment_id, AWPClean.import_date],
         expr.is_slv_job_role_column(),
+        expr.is_job_role_employees_column(),
     )
 
     # Personal assistant data was collected in the ASC-WDS up to Oct 2017.
@@ -235,6 +236,7 @@ def main(
     workplace_lf = workplace_lf.with_columns(
         pl.col(INT_COLUMNS).cast(pl.Int32, strict=False),
         expr.is_slv_job_role_column().cast(pl.Int32, strict=False),
+        expr.is_job_role_employees_column().cast(pl.Int32, strict=False),
     )
 
     workplace_lf = wUtils.recode_slv_job_roles_to_zero(workplace_lf)

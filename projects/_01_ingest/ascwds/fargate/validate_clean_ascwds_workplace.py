@@ -79,6 +79,12 @@ def main(bucket_name: str, source_path: str, reports_path: str) -> None:
     columns.update(slv_columns.items())  # Add job role columns.
     columns.update(
         {
+            col: "Int32"
+            for col in source_df.select(expr.is_job_role_employees_column()).columns
+        }
+    )  # Add job role employee columns.
+    columns.update(
+        {
             ASCWPClean.total_staff_bounded: "Int16",
             ASCWPClean.worker_records_bounded: "Int16",
         }
