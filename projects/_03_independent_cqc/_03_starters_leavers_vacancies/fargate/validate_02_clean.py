@@ -107,6 +107,18 @@ def main(
             brief="ascwds_vacancies_clean is greater than or equal to 0",
         )
         .col_vals_ge(
+            SLVCols.ascwds_workplace_employees,
+            0,
+            na_pass=True,
+            brief="ascwds_workplace_employees is greater than or equal to 0",
+        )
+        .col_vals_ge(
+            SLVCols.ascwds_worker_employees,
+            0,
+            na_pass=True,
+            brief="ascwds_worker_employees is greater than or equal to 0",
+        )
+        .col_vals_ge(
             SLVCols.ascwds_turnover_rate,
             0,
             na_pass=True,

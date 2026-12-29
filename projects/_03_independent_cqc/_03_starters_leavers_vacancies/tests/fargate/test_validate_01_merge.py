@@ -5,6 +5,9 @@ import polars as pl
 
 import projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.validate_01_merge as job
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
+from utils.column_names.ind_cqc_pipeline_columns import (
+    StartersLeaversVacanciesColumns as SLVCols,
+)
 from utils.column_values.categorical_columns_by_dataset import (
     EstimatedIndCQCFilledPostsByJobRoleCategoricalValues as CatValues,
 )
@@ -24,6 +27,8 @@ class TestMain:
             IndCqcColumns.current_region: pl.String,
             IndCqcColumns.current_cssr: pl.String,
             IndCqcColumns.published_job_role_label: pl.String,
+            SLVCols.ascwds_workplace_employees: pl.Int64,
+            SLVCols.ascwds_worker_employees: pl.Int64,
         }
         source_rows = [
             (
@@ -35,6 +40,8 @@ class TestMain:
                 SLVPrepareCategoricalValues.published_job_role_labels_column_values.categorical_values[
                     0
                 ],
+                10,
+                9,
             ),
         ]
         self.source_df = pl.DataFrame(source_rows, source_schema, orient="row")
@@ -80,6 +87,7 @@ class TestMain:
 
         assert assertion_types_present == {
             "row_count_match",
+            "col_vals_ge",
             "col_vals_not_null",
             "col_vals_in_set",
             "specially",

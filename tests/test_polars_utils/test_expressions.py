@@ -178,6 +178,23 @@ class TestIsDormant(TestExpressions):
         self.assertEqual(df["is_dormant"].to_list(), [True, False, True, None])
 
 
+class TestJobRoleEmployeesColumnSelector(unittest.TestCase):
+    def test_selects_only_employee_columns(self):
+        test_lf = pl.LazyFrame(
+            {
+                AWPClean.job_role_01_employees: "1",
+                AWPClean.job_role_01_starters: "1",
+                AWPClean.job_role_01_temporary: "1",
+                "any_other_col": "1",
+            }
+        )
+        returned_cols = (
+            test_lf.select(job.is_job_role_employees_column()).collect_schema().names()
+        )
+
+        self.assertEqual(returned_cols, [AWPClean.job_role_01_employees])
+
+
 class TestJrColsSelector(unittest.TestCase):
     def test_selects_expected_columns(self):
         test_lf = pl.LazyFrame(

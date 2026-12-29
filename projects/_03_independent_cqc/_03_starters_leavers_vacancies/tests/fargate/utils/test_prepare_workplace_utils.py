@@ -92,6 +92,7 @@ class TestReshapeJobRoleColsToRows:
             pl.col(SLVCols.ascwds_starters).cast(pl.Int16),
             pl.col(SLVCols.ascwds_leavers).cast(pl.Int16),
             pl.col(SLVCols.ascwds_vacancies).cast(pl.Int16),
+            pl.col(SLVCols.ascwds_workplace_employees).cast(pl.Int16),
         )
 
         returned_lf = job.reshape_job_role_cols_to_rows(test_lf)

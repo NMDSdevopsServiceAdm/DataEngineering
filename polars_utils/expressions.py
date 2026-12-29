@@ -62,6 +62,12 @@ def is_slv_job_role_column() -> cs.Selector:
     return cs.starts_with("jr") & cs.ends_with("strt", "stop", "vacy")
 
 
+def is_job_role_employees_column() -> cs.Selector:
+    """Returns a Selector for job role employee columns (e.g. 'jr01emp'), not 'jr01temp'."""
+
+    return cs.matches(r"^jr\d+emp$")
+
+
 def null_outside_bounds(
     columns: str | list[str],
     lower: float | None = None,

@@ -575,6 +575,8 @@ class StartersLeaversVacanciesColumns:
     ascwds_starters: str = "ascwds_starters"
     ascwds_leavers: str = "ascwds_leavers"
     ascwds_vacancies: str = "ascwds_vacancies"
+    ascwds_workplace_employees: str = "ascwds_workplace_employees"
+    ascwds_worker_employees: str = "ascwds_worker_employees"
 
     ascwds_starters_dedup: str = ascwds_starters + "_dedup"
     ascwds_leavers_dedup: str = ascwds_leavers + "_dedup"

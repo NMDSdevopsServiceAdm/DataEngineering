@@ -148,13 +148,15 @@ def reshape_job_role_cols_to_rows(lf: pl.LazyFrame) -> pl.LazyFrame:
     Returns:
         pl.LazyFrame: long-format LazyFrame with columns establishment_id,
             ascwds_workplace_import_date, published_job_role_label,
-            starters, leavers, vacancies. One row per label per input row
-            (dense - includes all-null metric rows).
+            starters, leavers, vacancies, ascwds_workplace_employees. One row per
+            label per input row (dense - includes all-null metric rows).
+            `jr{num}temp` columns are ignored.
     """
     metric_suffixes = {
         SLVCols.ascwds_starters: "strt",
         SLVCols.ascwds_leavers: "stop",
         SLVCols.ascwds_vacancies: "vacy",
+        SLVCols.ascwds_workplace_employees: "emp",
     }
 
     # One struct per published label, e.g. {published_job_role_label: "care_worker",
@@ -186,6 +188,7 @@ def reshape_job_role_cols_to_rows(lf: pl.LazyFrame) -> pl.LazyFrame:
             pl.col(SLVCols.ascwds_starters).cast(pl.Int16),
             pl.col(SLVCols.ascwds_leavers).cast(pl.Int16),
             pl.col(SLVCols.ascwds_vacancies).cast(pl.Int16),
+            pl.col(SLVCols.ascwds_workplace_employees).cast(pl.Int16),
         )
     )
 
