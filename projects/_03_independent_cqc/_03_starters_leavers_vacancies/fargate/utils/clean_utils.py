@@ -21,11 +21,11 @@ RATE_COLUMN_PAIRS = [
 
 def meets_minimum_employees() -> pl.Expr:
     """
-    Returns whether a row's estimated employees are large enough to be averaged.
+    Returns whether estimated employees meet both minimums.
 
-    True when the workplace total (summed across job roles) is at least
-    MIN_WORKPLACE_EMPLOYEES and the row is at least MIN_ROLE_EMPLOYEES. Null when
-    the row's employees is null.
+    Requires the workplace total (summed across job roles) to be at least
+    MIN_WORKPLACE_EMPLOYEES and the row to be at least MIN_ROLE_EMPLOYEES. Null
+    when the row's employees is null.
 
     Returns:
         pl.Expr: boolean expression
@@ -43,8 +43,7 @@ def add_rate_columns_for_rolling_avg(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds a copy of each rate, null where the employees base is too small.
 
-    Existing counts and rates are unchanged. The workplace total is a single
-    window sum, evaluated once and shared by all three rates.
+    Existing columns are unchanged. The minimum is evaluated once for all rates.
 
     Args:
         lf (pl.LazyFrame): dataset containing estimated employees and the rates
