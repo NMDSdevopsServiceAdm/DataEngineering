@@ -597,6 +597,7 @@ class StartersLeaversVacanciesColumns:
     )
     ascwds_starter_rate_for_rolling_avg: str = ascwds_starter_rate + "_for_rolling_avg"
     ascwds_vacancy_rate_for_rolling_avg: str = ascwds_vacancy_rate + "_for_rolling_avg"
+    meets_minimum_employees: str = "meets_minimum_employees"
 
     estimated_starters: str = "estimated_starters"
     estimated_leavers: str = "estimated_leavers"

@@ -19,31 +19,16 @@ RATE_COLUMN_PAIRS = [
 ]
 
 
-def meets_minimum_employees() -> pl.Expr:
-    """
-    Returns whether estimated employees meet both minimums.
-
-    Requires the workplace total (summed across job roles) to be at least
-    MIN_WORKPLACE_EMPLOYEES and the row to be at least MIN_ROLE_EMPLOYEES. Null
-    when the row's employees is null.
-
-    Returns:
-        pl.Expr: boolean expression
-    """
-    employees = pl.col(EmpStatus.estimated_employees)
-    workplace_employees = employees.sum().over(
-        IndCQC.location_id, IndCQC.establishment_id, IndCQC.cqc_location_import_date
-    )
-    return (workplace_employees >= MIN_WORKPLACE_EMPLOYEES) & (
-        employees >= MIN_ROLE_EMPLOYEES
-    )
-
-
 def add_rate_columns_for_rolling_avg(lf: pl.LazyFrame) -> pl.LazyFrame:
     """
     Adds a copy of each rate, null where the employees base is too small.
 
-    Existing columns are unchanged. The minimum is evaluated once for all rates.
+    A copy is null unless the workplace total (summed across job roles) is at
+    least MIN_WORKPLACE_EMPLOYEES and the row is at least MIN_ROLE_EMPLOYEES, or
+    when the row's employees is null. Existing columns are unchanged. The
+    check is held in a temporary column so the workplace window sum (`.over()`)
+    runs once, not once per rate; it falls back to the in-memory engine but
+    avoids the memory cost of a join.
 
     Args:
         lf (pl.LazyFrame): dataset containing estimated employees and the rates
@@ -51,12 +36,24 @@ def add_rate_columns_for_rolling_avg(lf: pl.LazyFrame) -> pl.LazyFrame:
     Returns:
         pl.LazyFrame: dataset with the rate columns for the rolling average added
     """
-    meets_minimum = meets_minimum_employees()
-
-    return lf.with_columns(
-        pl.when(meets_minimum).then(pl.col(rate)).otherwise(None).alias(rate_copy)
-        for rate, rate_copy in RATE_COLUMN_PAIRS
+    employees = pl.col(EmpStatus.estimated_employees)
+    workplace_employees = employees.sum().over(
+        IndCQC.location_id, IndCQC.establishment_id, IndCQC.cqc_location_import_date
     )
+
+    lf = lf.with_columns(
+        (
+            (workplace_employees >= MIN_WORKPLACE_EMPLOYEES)
+            & (employees >= MIN_ROLE_EMPLOYEES)
+        ).alias(SLVCols.meets_minimum_employees)
+    )
+    return lf.with_columns(
+        pl.when(pl.col(SLVCols.meets_minimum_employees))
+        .then(pl.col(rate))
+        .otherwise(None)
+        .alias(rate_copy)
+        for rate, rate_copy in RATE_COLUMN_PAIRS
+    ).drop(SLVCols.meets_minimum_employees)
 
 
 def create_slv_rate_columns(lf: pl.LazyFrame) -> pl.LazyFrame:

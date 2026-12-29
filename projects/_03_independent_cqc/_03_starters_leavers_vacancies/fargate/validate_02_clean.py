@@ -5,8 +5,9 @@ import polars as pl
 
 from polars_utils import utils
 from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.clean_utils import (
+    MIN_ROLE_EMPLOYEES,
+    MIN_WORKPLACE_EMPLOYEES,
     RATE_COLUMN_PAIRS,
-    meets_minimum_employees,
 )
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
@@ -157,7 +158,21 @@ def main(
             brief=f"{cleaned} equals {raw} where populated",
         )
 
-    meets_minimum = meets_minimum_employees().fill_null(False)
+    # Built independently of the clean job. Null employees means the minimum is
+    # not met, so null is treated as False.
+    workplace_employees = (
+        pl.col(EmpStatus.estimated_employees)
+        .sum()
+        .over(
+            IndCqcColumns.location_id,
+            IndCqcColumns.establishment_id,
+            IndCqcColumns.cqc_location_import_date,
+        )
+    )
+    meets_minimum = (
+        (workplace_employees >= MIN_WORKPLACE_EMPLOYEES)
+        & (pl.col(EmpStatus.estimated_employees) >= MIN_ROLE_EMPLOYEES)
+    ).fill_null(False)
     for rate, rate_copy in RATE_COLUMN_PAIRS:
         validation = (
             validation.col_vals_expr(
