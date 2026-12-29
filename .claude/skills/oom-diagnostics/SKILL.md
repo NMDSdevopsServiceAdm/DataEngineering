@@ -147,10 +147,14 @@ Then read the pulled-down files locally:
   single eager materialization).
 - `checkpoints/<stage>_<timestamp>.json` (adds `stage`, `explain`) — diff the
   before/after plan text around a suspect transform; a missing `CACHE` node
-  or a repeated scan is evidence of duplicated computation.
-- `stderr/<timestamp>.log` — grep for streaming-fallback notices. Cross-check
-  against the `polars-streaming-check` skill's known-non-streaming-op list
-  before concluding a fallback is unexpected.
+  or a repeated scan is evidence of duplicated computation. `.explain()`
+  shows the in-memory logical plan, not the streaming engine's physical plan,
+  so use it for duplicated computation only, not for engine choice.
+- `stderr/<timestamp>.log` — the evidence for engine choice. Fallbacks show
+  as `in-memory-map`/`in-memory-join` nodes (`in-memory-source`/`-sink` are
+  ordinary I/O). Cross-check against the `polars-streaming-check` skill's
+  list before concluding a fallback is unexpected. Output is very verbose, so
+  grep rather than read.
 
 ## Dependencies
 

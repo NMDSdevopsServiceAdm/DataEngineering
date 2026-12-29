@@ -41,11 +41,11 @@ Datasets here are large in both rows and columns and OOM is a recurring real pro
 
 ### Polars streaming engine — what isn't covered yet
 
-`.collect(engine="streaming")` doesn't yet cover everything — some operations (notably plain `.over()`, `group_by`, equi-joins, `sort`, several aggregates/expressions — see the skill for the full list) silently fall back to the in-memory engine. Full checklist, refresh instructions, and the tracking issue link live in the `polars-streaming-check` skill (`.claude/skills/polars-streaming-check/`) — check there before relying on streaming mode for an OOM-prone pipeline.
+`.collect(engine="streaming")` is opt-in and doesn't cover everything — some operations (notably `rank`, median/quantile, `rolling_*`, `implode`, `str.join` — see the skill for the full list) silently fall back to the in-memory engine. Full checklist, refresh instructions, and the tracking issue link live in the `polars-streaming-check` skill (`.claude/skills/polars-streaming-check/`) — check there before relying on streaming mode for an OOM-prone pipeline.
 
 ### `.over()` vs join-based rewrites — "not streaming" ≠ "uses more memory"
 
-Not being on the streaming list above is not a proxy for "will OOM" — a join that broadcasts a value onto every row (left-join, `join_asof`) can cost several GB *more* than the equivalent `.over()`'s in-memory fallback, even though the join looks "streaming-friendly." Semi/anti-join rewrites are the exception (no merged output), but `pl.concat` to recombine isn't free either. Full reasoning, worked examples, and the measurement snippet to compare before converting live in the `over-vs-join` skill (`.claude/skills/over-vs-join/`).
+Not streaming natively is not a proxy for "will OOM", and `.over()` now streams anyway. A join that broadcasts a value onto every row (left-join, `join_asof`) cost several GB *more* than the equivalent `.over()` when measured under Polars 1.x, even though the join looks "streaming-friendly." Semi/anti-join rewrites are the exception (no merged output), but `pl.concat` to recombine isn't free either. Full reasoning, worked examples, and the measurement snippet to compare before converting live in the `over-vs-join` skill (`.claude/skills/over-vs-join/`).
 
 ## Polars style
 
