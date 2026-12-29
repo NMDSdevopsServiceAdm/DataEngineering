@@ -161,10 +161,9 @@ def null_counts_for_low_coverage(lf: pl.LazyFrame) -> pl.LazyFrame:
     ascwds_emp_stat_filtering_rule where still 'populated'.
 
     Records are the five _clean counts and posts are estimate_filled_posts_by_job_role,
-    each summed across job roles per location and CQC import date. Posts are not
-    summed per ASC-WDS month, as one month can span several CQC import dates.
-    Workplace-months already nulled by dedup have zero records but keep their
-    'missing_data' rule, so they are unchanged.
+    each summed across all job roles per location and CQC import date, including
+    roles with no records. Posts are not summed per ASC-WDS month, as one month
+    can span several CQC import dates. Rows already 'missing_data' keep that rule.
 
     Args:
         lf (pl.LazyFrame): dataset with the _clean counts,
@@ -175,6 +174,7 @@ def null_counts_for_low_coverage(lf: pl.LazyFrame) -> pl.LazyFrame:
             flagged workplace-months.
     """
     minimum_coverage = 0.30
+    minimum_posts = 1
 
     return null_emp_status_counts_and_update_rule(
         lf,
@@ -183,6 +183,7 @@ def null_counts_for_low_coverage(lf: pl.LazyFrame) -> pl.LazyFrame:
             pl.col(IndCQC.estimate_filled_posts_by_job_role),
             [IndCQC.location_id, IndCQC.cqc_location_import_date],
             minimum_coverage,
+            minimum_posts,
         ),
         EmploymentStatusFilteringRule.low_coverage,
     )

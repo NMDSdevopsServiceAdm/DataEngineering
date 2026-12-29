@@ -1948,6 +1948,22 @@ class TestCleanUtilsData:
             ),
         ),
         CleanUtilsTestCase(
+            id="counts_posts_of_missing_data_job_roles",
+            # Populated role alone is 2 / 5 = 0.4; with the other role's posts, 0.2.
+            input_data=_coverage_data(
+                "loc1",
+                [5.0, 5.0],
+                [(2, 0, 0, 0, 0), NULL_COUNTS],
+                [POPULATED, MISSING_DATA],
+            ),
+            expected_data=_coverage_data(
+                "loc1",
+                [5.0, 5.0],
+                [NULL_COUNTS, NULL_COUNTS],
+                [LOW_COVERAGE, MISSING_DATA],
+            ),
+        ),
+        CleanUtilsTestCase(
             id="judges_each_location_separately",
             input_data=_coverage_data(
                 ["loc1", "loc2"],

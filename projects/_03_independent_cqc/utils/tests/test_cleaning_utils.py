@@ -76,9 +76,9 @@ class TestPercentageShareHorizontal:
 
 
 class TestLowCoverageFlag:
-    def build_lf(self, data: dict, **kwargs) -> pl.LazyFrame:
+    def build_lf(self, data: dict, min_posts: float = 1) -> pl.LazyFrame:
         flag = job.low_coverage_flag(
-            pl.col("records"), pl.col("posts"), ["grp"], cutoff=0.3, **kwargs
+            pl.col("records"), pl.col("posts"), ["grp"], 0.3, min_posts
         )
         return pl.LazyFrame(data).select(flag.alias("flag"))
 

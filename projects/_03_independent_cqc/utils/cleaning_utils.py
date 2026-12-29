@@ -257,22 +257,18 @@ def low_coverage_flag(
     posts: pl.Expr,
     partition_by_columns: list[str],
     cutoff: float,
-    min_posts: float = 1,
+    min_posts: float,
 ) -> pl.Expr:
     """
-    Builds a flag for groups whose records are fewer than `cutoff` times their
-    estimated posts.
+    Flags groups whose summed records are under `cutoff` times their summed posts.
 
-    Coverage is the group's summed records divided by its summed posts. Only low
-    coverage is flagged: many more records than posts is left alone. Groups with
-    fewer than `min_posts` posts, or null posts, are never flagged, which also
-    keeps the division away from a zero or tiny divisor when the function is
-    reused for another characteristic.
+    Only low coverage is flagged. Groups with fewer than `min_posts` posts, or
+    null posts, are never flagged, which also protects the division from a zero
+    or tiny divisor.
 
     Args:
-        records (pl.Expr): Per-row count of records for the characteristic.
-        posts (pl.Expr): Per-row estimated posts. Must be a quantity that is
-            additive across the rows of a group.
+        records (pl.Expr): Per-row records for the characteristic.
+        posts (pl.Expr): Per-row estimated posts, additive across a group's rows.
         partition_by_columns (list[str]): Columns defining a group.
         cutoff (float): Coverage below this value is flagged.
         min_posts (float): Smallest group posts total that can be flagged.
