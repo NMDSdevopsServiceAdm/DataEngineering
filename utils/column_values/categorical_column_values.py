@@ -610,6 +610,7 @@ class EmploymentStatusFilteringRule(ColumnValues):
 
     populated: str = "populated"
     missing_data: str = "missing_data"
+    low_coverage: str = "low_coverage"
     org_level_low_permanent_temporary_ratio: str = (
         "org_level_low_permanent_temporary_ratio"
     )

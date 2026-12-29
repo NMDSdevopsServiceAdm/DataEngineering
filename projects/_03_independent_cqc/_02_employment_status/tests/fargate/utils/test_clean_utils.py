@@ -36,6 +36,8 @@ def _schema_overrides(data: dict) -> dict:
     overrides.update({column: pl.Float32 for column in PCT_COLUMNS if column in data})
     if IndCQC.services_offered in data:
         overrides[IndCQC.services_offered] = pl.List(pl.String)
+    if IndCQC.estimate_filled_posts_by_job_role in data:
+        overrides[IndCQC.estimate_filled_posts_by_job_role] = pl.Float32
     return overrides
 
 
@@ -145,6 +147,28 @@ class TestCreateEmploymentStatusPercentageColumns:
             ],
         )
         assert returned_lf == percentage_share_horizontal_mock.return_value
+
+
+class TestNullCountsForLowCoverage:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.null_counts_for_low_coverage_test_cases
+        ],
+    )
+    def test_nulls_clean_counts_only_where_coverage_is_below_cutoff(self, case):
+        test_lf = build_input_lf(case.input_data)
+        expected_lf = build_expected_lf(case.expected_data)
+
+        returned_lf = job.null_counts_for_low_coverage(test_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf,
+            expected_lf,
+            check_row_order=False,
+            check_column_order=False,
+        )
 
 
 class TestNullCountsForLowOrgRatio:

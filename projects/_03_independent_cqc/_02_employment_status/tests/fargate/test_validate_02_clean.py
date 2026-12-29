@@ -46,6 +46,20 @@ class TestMain:
                 0,
                 EmploymentStatusFilteringRule.populated,
             ),
+            (
+                "1-002",
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                EmploymentStatusFilteringRule.low_coverage,
+            ),
         ]
         self.source_df = pl.DataFrame(source_rows, source_schema, orient="row")
         self.compare_df = self.source_df.select([IndCqcColumns.location_id])
