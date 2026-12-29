@@ -76,6 +76,7 @@ def main(
     )
 
     lf = cleanUtils.create_slv_rate_columns(lf)
+    lf = cleanUtils.add_rate_columns_for_rolling_avg(lf)
 
     utils.sink_to_parquet(
         lazy_df=lf,

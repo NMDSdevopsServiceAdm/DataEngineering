@@ -4,6 +4,10 @@ import pointblank as pb
 import polars as pl
 
 from polars_utils import utils
+from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.clean_utils import (
+    RATE_COLUMN_PAIRS,
+    meets_minimum_employees,
+)
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
 from utils.column_names.ind_cqc_pipeline_columns import (
@@ -152,6 +156,37 @@ def main(
             expr=pl.col(cleaned).is_null() | pl.col(cleaned).eq_missing(pl.col(raw)),
             brief=f"{cleaned} equals {raw} where populated",
         )
+
+    meets_minimum = meets_minimum_employees().fill_null(False)
+    for rate, rate_copy in RATE_COLUMN_PAIRS:
+        validation = (
+            validation.col_vals_expr(
+                expr=pl.col(rate_copy).is_null()
+                | pl.col(rate_copy).eq_missing(pl.col(rate)),
+                brief=f"{rate_copy} is null or equals {rate}",
+            )
+            .col_vals_expr(
+                expr=meets_minimum | pl.col(rate_copy).is_null(),
+                brief=f"{rate_copy} is null where a minimum employees is not met",
+            )
+            .col_vals_expr(
+                expr=pl.col(rate_copy).is_not_null()
+                | pl.col(rate).is_null()
+                | ~meets_minimum,
+                brief=f"{rate_copy} is populated where {rate} is and minimums are met",
+            )
+        )
+        if rate == SLVCols.ascwds_vacancy_rate:
+            validation = validation.col_vals_between(
+                rate_copy, 0, 1, na_pass=True, brief=f"{rate_copy} is between 0 and 1"
+            )
+        else:
+            validation = validation.col_vals_ge(
+                rate_copy,
+                0,
+                na_pass=True,
+                brief=f"{rate_copy} is greater than or equal to 0",
+            )
 
     validation = validation.interrogate()
     vl.write_reports(validation, bucket_name, reports_path)

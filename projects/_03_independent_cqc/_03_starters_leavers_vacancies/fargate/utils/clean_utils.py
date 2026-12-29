@@ -3,9 +3,61 @@ import polars as pl
 from utils.column_names.ind_cqc_pipeline_columns import (
     EmploymentStatusColumns as EmpStatus,
 )
+from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns as IndCQC
 from utils.column_names.ind_cqc_pipeline_columns import (
     StartersLeaversVacanciesColumns as SLVCols,
 )
+
+MIN_WORKPLACE_EMPLOYEES = 10
+MIN_ROLE_EMPLOYEES = 1
+
+# (rate, rate copy used for the rolling average)
+RATE_COLUMN_PAIRS = [
+    (SLVCols.ascwds_starter_rate, SLVCols.ascwds_starter_rate_for_rolling_avg),
+    (SLVCols.ascwds_turnover_rate, SLVCols.ascwds_turnover_rate_for_rolling_avg),
+    (SLVCols.ascwds_vacancy_rate, SLVCols.ascwds_vacancy_rate_for_rolling_avg),
+]
+
+
+def meets_minimum_employees() -> pl.Expr:
+    """
+    Returns whether a row's estimated employees are large enough to be averaged.
+
+    True when the workplace total (summed across job roles) is at least
+    MIN_WORKPLACE_EMPLOYEES and the row is at least MIN_ROLE_EMPLOYEES. Null when
+    the row's employees is null.
+
+    Returns:
+        pl.Expr: boolean expression
+    """
+    employees = pl.col(EmpStatus.estimated_employees)
+    workplace_employees = employees.sum().over(
+        IndCQC.location_id, IndCQC.establishment_id, IndCQC.cqc_location_import_date
+    )
+    return (workplace_employees >= MIN_WORKPLACE_EMPLOYEES) & (
+        employees >= MIN_ROLE_EMPLOYEES
+    )
+
+
+def add_rate_columns_for_rolling_avg(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Adds a copy of each rate, null where the employees base is too small.
+
+    Existing counts and rates are unchanged. The workplace total is a single
+    window sum, evaluated once and shared by all three rates.
+
+    Args:
+        lf (pl.LazyFrame): dataset containing estimated employees and the rates
+
+    Returns:
+        pl.LazyFrame: dataset with the rate columns for the rolling average added
+    """
+    meets_minimum = meets_minimum_employees()
+
+    return lf.with_columns(
+        pl.when(meets_minimum).then(pl.col(rate)).otherwise(None).alias(rate_copy)
+        for rate, rate_copy in RATE_COLUMN_PAIRS
+    )
 
 
 def create_slv_rate_columns(lf: pl.LazyFrame) -> pl.LazyFrame:

@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from unittest.mock import Mock, call, patch
 
 import polars as pl
@@ -26,6 +27,8 @@ class TestMain:
     def setup(self):
         source_schema = {
             IndCqcColumns.location_id: pl.String,
+            IndCqcColumns.establishment_id: pl.String,
+            IndCqcColumns.cqc_location_import_date: pl.Date,
             EmpStatus.estimated_employees: pl.Float64,
             SLVCols.ascwds_starters: pl.Int64,
             SLVCols.ascwds_leavers: pl.Int64,
@@ -36,6 +39,9 @@ class TestMain:
             SLVCols.ascwds_turnover_rate: pl.Float32,
             SLVCols.ascwds_starter_rate: pl.Float32,
             SLVCols.ascwds_vacancy_rate: pl.Float32,
+            SLVCols.ascwds_starter_rate_for_rolling_avg: pl.Float32,
+            SLVCols.ascwds_turnover_rate_for_rolling_avg: pl.Float32,
+            SLVCols.ascwds_vacancy_rate_for_rolling_avg: pl.Float32,
             SLVCols.ascwds_starters_filtering_rule: pl.Categorical,
             SLVCols.ascwds_leavers_filtering_rule: pl.Categorical,
             SLVCols.ascwds_vacancies_filtering_rule: pl.Categorical,
@@ -43,7 +49,9 @@ class TestMain:
         source_rows = [
             (
                 "1-001",
-                2.0,
+                "1",
+                date(2025, 1, 1),
+                10.0,
                 1,
                 1,
                 1,
@@ -52,6 +60,9 @@ class TestMain:
                 1,
                 0.1,
                 0.2,
+                0.3,
+                0.2,
+                0.1,
                 0.3,
                 StartersFilteringRule.populated,
                 LeaversFilteringRule.populated,
@@ -135,4 +146,32 @@ class TestMain:
         assert failed_briefs == {
             "ascwds_starters_clean is populated exactly when ascwds_starters_filtering_rule is populated",
             "ascwds_leavers_clean equals ascwds_leavers where populated",
+        }
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_validation_flags_rate_copies_breaking_minimum_rules(
+        self,
+        mock_read_parquet: Mock,
+        mock_write_reports: Mock,
+    ):
+        # 5 employees is below the workplace minimum, so every copy should be
+        # null; the starter copy also differs from its rate
+        bad_df = self.source_df.with_columns(
+            pl.lit(5.0).alias(EmpStatus.estimated_employees),
+            pl.lit(0.9, dtype=pl.Float32).alias(
+                SLVCols.ascwds_starter_rate_for_rolling_avg
+            ),
+        )
+        mock_read_parquet.side_effect = [bad_df, self.compare_df]
+
+        job.main("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        report_json = json.loads(mock_write_reports.call_args[0][0].get_json_report())
+        failed_briefs = {item["brief"] for item in report_json if item["n_failed"] > 0}
+        assert failed_briefs == {
+            "ascwds_starter_rate_for_rolling_avg is null or equals ascwds_starter_rate",
+            "ascwds_starter_rate_for_rolling_avg is null where a minimum employees is not met",
+            "ascwds_turnover_rate_for_rolling_avg is null where a minimum employees is not met",
+            "ascwds_vacancy_rate_for_rolling_avg is null where a minimum employees is not met",
         }

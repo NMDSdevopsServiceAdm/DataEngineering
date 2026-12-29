@@ -50,3 +50,44 @@ class TestCreateSlvRateColumns:
             check_row_order=False,
             check_column_order=False,
         )
+
+
+class TestAddRateColumnsForRollingAvg:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in Data.add_rate_columns_for_rolling_avg_test_cases
+        ],
+    )
+    def test_returns_rate_copies_null_below_minimums(self, case):
+        schema = {
+            EmpStatus.estimated_employees: pl.Float64,
+            SLVCols.ascwds_starter_rate: pl.Float32,
+            SLVCols.ascwds_turnover_rate: pl.Float32,
+            SLVCols.ascwds_vacancy_rate: pl.Float32,
+        }
+        test_lf = pl.LazyFrame(case.input_data, schema_overrides=schema)
+        expected_lf = test_lf.with_columns(
+            pl.Series(
+                SLVCols.ascwds_starter_rate_for_rolling_avg,
+                case.expected_starter,
+                dtype=pl.Float32,
+            ),
+            pl.Series(
+                SLVCols.ascwds_turnover_rate_for_rolling_avg,
+                case.expected_turnover,
+                dtype=pl.Float32,
+            ),
+            pl.Series(
+                SLVCols.ascwds_vacancy_rate_for_rolling_avg,
+                case.expected_vacancy,
+                dtype=pl.Float32,
+            ),
+        )
+
+        returned_lf = job.add_rate_columns_for_rolling_avg(test_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf, expected_lf, check_row_order=False, check_column_order=False
+        )
