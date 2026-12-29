@@ -148,9 +148,9 @@ def reshape_job_role_cols_to_rows(lf: pl.LazyFrame) -> pl.LazyFrame:
     Returns:
         pl.LazyFrame: long-format LazyFrame with columns establishment_id,
             ascwds_workplace_import_date, published_job_role_label,
-            starters, leavers, vacancies, workplace_employees. One row per
+            starters, leavers, vacancies, ascwds_workplace_employees. One row per
             label per input row (dense - includes all-null metric rows).
-            Temporary (`temp`) columns are not read.
+            `jr{num}temp` columns are ignored.
     """
     metric_suffixes = {
         SLVCols.ascwds_starters: "strt",
