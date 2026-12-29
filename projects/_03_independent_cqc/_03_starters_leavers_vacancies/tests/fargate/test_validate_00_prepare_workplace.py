@@ -37,9 +37,10 @@ class TestMain:
             SLVCols.ascwds_starters: pl.Int64,
             SLVCols.ascwds_leavers: pl.Int64,
             SLVCols.ascwds_vacancies: pl.Int64,
+            SLVCols.ascwds_workplace_employees: pl.Int64,
         }
         source_rows = [
-            ("1-001", date(2026, 1, 1), label, 1, 1, 1, 1)
+            ("1-001", date(2026, 1, 1), label, 1, 1, 1, 1, 1)
             for label in SLVPrepareCategoricalValues.published_job_role_labels_column_values.categorical_values
         ]
         self.source_df = pl.DataFrame(source_rows, source_schema, orient="row")

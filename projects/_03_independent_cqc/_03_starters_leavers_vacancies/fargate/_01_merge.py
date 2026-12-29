@@ -1,3 +1,4 @@
+import projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.merge_utils as mergeUtils
 from polars_utils import utils
 from utils.column_names.ind_cqc_pipeline_columns import (
     EmploymentStatusColumns as EmpStatus,
@@ -16,6 +17,8 @@ employment_status_estimate_columns = [
     IndCQC.published_job_role_label,
     EmpStatus.estimated_pct_source,
     EmpStatus.estimated_employees,
+    EmpStatus.permanent_count,
+    EmpStatus.temporary_count,
 ]
 
 
@@ -25,7 +28,8 @@ def main(
     merged_data_destination: str,
 ) -> None:
     """
-    Merges the employment status estimates with prepared SLV workplace data.
+    Merges the employment status estimates with prepared SLV workplace data and
+    adds the worker record employee count.
 
     The estimates are wide, so only the columns SLV needs are read.
 
@@ -49,6 +53,7 @@ def main(
         ],
         how="left",
     )
+    merged_lf = mergeUtils.add_worker_employees(merged_lf)
 
     utils.sink_to_parquet(
         lazy_df=merged_lf,

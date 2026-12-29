@@ -97,6 +97,7 @@ def main(
         .col_vals_ge(SLVCols.ascwds_starters, 0, na_pass=True)
         .col_vals_ge(SLVCols.ascwds_leavers, 0, na_pass=True)
         .col_vals_ge(SLVCols.ascwds_vacancies, 0, na_pass=True)
+        .col_vals_ge(SLVCols.ascwds_workplace_employees, 0, na_pass=True)
         # categorical
         .col_vals_in_set(
             IndCQC.published_job_role_label,

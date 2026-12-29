@@ -6,6 +6,9 @@ from polars_utils import utils
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
+from utils.column_names.ind_cqc_pipeline_columns import (
+    StartersLeaversVacanciesColumns as SLVCols,
+)
 from utils.column_values.categorical_columns_by_dataset import (
     EstimatedIndCQCFilledPostsByJobRoleCategoricalValues as CatValues,
 )
@@ -59,6 +62,19 @@ def main(
         .col_vals_not_null(
             IndCqcColumns.provider_id,
             brief="provider_id has no nulls",
+        )
+        # numeric - submitted employee counts
+        .col_vals_ge(
+            SLVCols.ascwds_workplace_employees,
+            0,
+            na_pass=True,
+            brief="ascwds_workplace_employees is greater than or equal to 0",
+        )
+        .col_vals_ge(
+            SLVCols.ascwds_worker_employees,
+            0,
+            na_pass=True,
+            brief="ascwds_worker_employees is greater than or equal to 0",
         )
         # categorical - confirms published_job_role_label, one of this merge's
         # join keys, retained valid values through the join

@@ -61,6 +61,8 @@ class TestMain:
                 SLVCols.ascwds_starters: [3, 3, None],
                 SLVCols.ascwds_leavers: [4, 4, None],
                 SLVCols.ascwds_vacancies: [5, 5, None],
+                SLVCols.ascwds_workplace_employees: [20, 20, None],
+                SLVCols.ascwds_worker_employees: [18, 18, None],
             }
         )
         with (
@@ -94,6 +96,21 @@ class TestMain:
             rule_class.missing_data,
             rule_class.missing_data,
         ]
+
+    @pytest.mark.parametrize(
+        "column", [SLVCols.ascwds_workplace_employees, SLVCols.ascwds_worker_employees]
+    )
+    def test_main_keeps_employee_counts_unchanged_on_deduplicated_rows(
+        self, result_df, column
+    ):
+        assert result_df[SLVCols.ascwds_starters_clean].to_list() == [3, None, None]
+        assert (
+            result_df[column].to_list()
+            == {
+                SLVCols.ascwds_workplace_employees: [20, 20, None],
+                SLVCols.ascwds_worker_employees: [18, 18, None],
+            }[column]
+        )
 
     def test_main_drops_dedup_columns(self, result_df):
         for dedup in (
