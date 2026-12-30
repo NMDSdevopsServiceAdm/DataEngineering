@@ -412,6 +412,25 @@ class EmploymentStatusImputeTempColumns:
 
 
 @dataclass
+class SLVImputeTempColumns:
+    """
+    The names of the temporary columns used while imputing SLV rolling average rates.
+
+    `*_total` fields are the summed rate numerators and employee bases per measure.
+    The `level_suffix` is joined to each rolling average column's name for the level being joined.
+    """
+
+    job_role_group: str = "slv_impute_job_role_group"
+    starter_total: str = "slv_impute_starter_total"
+    starter_employees_total: str = "slv_impute_starter_employees_total"
+    turnover_total: str = "slv_impute_turnover_total"
+    turnover_employees_total: str = "slv_impute_turnover_employees_total"
+    vacancy_total: str = "slv_impute_vacancy_total"
+    vacancy_employees_total: str = "slv_impute_vacancy_employees_total"
+    level_suffix: str = "_level"
+
+
+@dataclass
 class PrimaryServiceRateOfChangeColumns:
     """The names of the temporary columns created during the rate of change process."""
 
@@ -598,6 +617,10 @@ class StartersLeaversVacanciesColumns:
     ascwds_starter_rate_for_rolling_avg: str = ascwds_starter_rate + "_for_rolling_avg"
     ascwds_vacancy_rate_for_rolling_avg: str = ascwds_vacancy_rate + "_for_rolling_avg"
     meets_minimum_employees: str = "meets_minimum_employees"
+
+    ascwds_turnover_rate_rolling_avg: str = ascwds_turnover_rate + "_rolling_avg"
+    ascwds_starter_rate_rolling_avg: str = ascwds_starter_rate + "_rolling_avg"
+    ascwds_vacancy_rate_rolling_avg: str = ascwds_vacancy_rate + "_rolling_avg"
 
     estimated_starters: str = "estimated_starters"
     estimated_leavers: str = "estimated_leavers"

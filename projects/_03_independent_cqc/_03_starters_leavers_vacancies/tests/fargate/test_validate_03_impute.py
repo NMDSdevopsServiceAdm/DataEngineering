@@ -1,37 +1,46 @@
 import json
-import unittest
 from unittest.mock import Mock, call, patch
 
 import polars as pl
+import pytest
 
 import projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.validate_03_impute as job
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
+from utils.column_names.ind_cqc_pipeline_columns import (
+    StartersLeaversVacanciesColumns as SLVCols,
+)
 
 PATCH_PATH = "projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.validate_03_impute"
 
 
-class ValidateImputedSLVDataTests(unittest.TestCase):
-    def setUp(self) -> None:
-        source_schema = {
-            IndCqcColumns.location_id: pl.String,
+@pytest.fixture
+def source_df() -> pl.DataFrame:
+    return pl.DataFrame(
+        {
+            IndCqcColumns.location_id: ["1-001"],
+            SLVCols.ascwds_starter_rate_rolling_avg: [0.1],
+            SLVCols.ascwds_turnover_rate_rolling_avg: [0.2],
+            SLVCols.ascwds_vacancy_rate_rolling_avg: [0.3],
         }
-        source_rows = [
-            ("1-001"),
-        ]  # fmt: skip
-        self.source_df = pl.DataFrame(source_rows, source_schema, orient="row")
-        self.compare_df = self.source_df.select([IndCqcColumns.location_id])
+    )
 
+
+class TestMain:
     @patch(f"{PATCH_PATH}.vl.write_reports")
     @patch(f"{PATCH_PATH}.utils.read_parquet")
     def test_validation_runs(
         self,
         mock_read_parquet: Mock,
         mock_write_reports: Mock,
+        source_df: pl.DataFrame,
     ):
-        mock_read_parquet.side_effect = [self.source_df, self.compare_df]
+        mock_read_parquet.side_effect = [
+            source_df,
+            source_df.select(IndCqcColumns.location_id),
+        ]
         job.main("bucket", "my/source/", "my/compare/", "my/reports/")
 
-        self.assertEqual(mock_read_parquet.call_count, 2)
+        assert mock_read_parquet.call_count == 2
         mock_read_parquet.assert_has_calls(
             [
                 call(source="s3://bucket/my/source/"),
@@ -45,31 +54,29 @@ class ValidateImputedSLVDataTests(unittest.TestCase):
 
     @patch(f"{PATCH_PATH}.vl.write_reports")
     @patch(f"{PATCH_PATH}.utils.read_parquet")
-    def test_validation_report_includes_expected_validations(
+    def test_validation_report_checks_each_rolling_avg_column(
         self,
         mock_read_parquet: Mock,
         mock_write_reports: Mock,
+        source_df: pl.DataFrame,
     ):
-        mock_read_parquet.side_effect = [self.source_df, self.compare_df]
+        mock_read_parquet.side_effect = [
+            source_df,
+            source_df.select(IndCqcColumns.location_id),
+        ]
 
         job.main("bucket", "my/source/", "my/compare/", "my/reports/")
 
         validation_arg = mock_write_reports.call_args[0][0]
-        report_json = json.loads(validation_arg.get_json_report())
+        report = json.loads(validation_arg.get_json_report())
+        assertions = {(item["assertion_type"], item["column"]) for item in report}
 
-        assertion_types_present = {item["assertion_type"] for item in report_json}
-
-        expected_assertions = {
-            "row_count_match",
-        }
-
-        for assertion in expected_assertions:
-            self.assertIn(
-                assertion,
-                assertion_types_present,
-                f"{assertion} not found in validation report",
-            )
-
-
-if __name__ == "__main__":
-    unittest.main(warnings="ignore")
+        assert "row_count_match" in {assertion for assertion, _ in assertions}
+        for column in job.ROLLING_AVG_COLUMNS:
+            assert ("col_vals_not_null", column) in assertions
+        assert ("col_vals_ge", SLVCols.ascwds_starter_rate_rolling_avg) in assertions
+        assert ("col_vals_ge", SLVCols.ascwds_turnover_rate_rolling_avg) in assertions
+        assert (
+            "col_vals_between",
+            SLVCols.ascwds_vacancy_rate_rolling_avg,
+        ) in assertions

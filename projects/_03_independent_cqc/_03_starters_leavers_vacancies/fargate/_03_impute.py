@@ -1,4 +1,7 @@
 from polars_utils import utils
+from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.impute_utils import (
+    add_rolling_avg_rates,
+)
 
 
 def main(
@@ -13,6 +16,8 @@ def main(
         imputed_data_destination (str): destination for output
     """
     lf = utils.scan_parquet(cleaned_data_source)
+
+    lf = add_rolling_avg_rates(lf)
 
     utils.sink_to_parquet(
         lazy_df=lf,
