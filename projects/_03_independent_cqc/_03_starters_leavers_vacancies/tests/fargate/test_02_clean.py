@@ -51,6 +51,7 @@ class TestMain:
         merged_lf = pl.LazyFrame(
             {
                 IndCQC.location_id: ["1-001"] * 3,
+                IndCQC.establishment_id: ["1"] * 3,
                 IndCQC.published_job_role_label: ["role"] * 3,
                 IndCQC.cqc_location_import_date: [
                     date(2025, 1, 1),
@@ -110,7 +111,16 @@ class TestMain:
             None,
         ]
 
+    def test_main_adds_rate_columns_for_rolling_avg(self, result_df):
+        # 10 employees meets both minimums; rate is null on rows with null counts
+        assert result_df[SLVCols.ascwds_turnover_rate_for_rolling_avg].to_list() == [
+            pytest.approx(0.4),
+            None,
+            None,
+        ]
+
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.cleanUtils.add_rate_columns_for_rolling_avg")
     @patch(f"{PATCH_PATH}.cleanUtils.create_slv_rate_columns")
     @patch(f"{PATCH_PATH}.add_filtering_rule_column")
     @patch(f"{PATCH_PATH}.cleaningUtils.remove_repeated_values_over_time_as_group")
@@ -121,6 +131,7 @@ class TestMain:
         dedup_mock: Mock,
         add_rule_mock: Mock,
         rate_mock: Mock,
+        rolling_avg_rate_mock: Mock,
         sink_mock: Mock,
     ):
         starters_lf, leavers_lf, vacancies_lf = Mock(), Mock(), Mock()
@@ -151,7 +162,8 @@ class TestMain:
             SLVCols.ascwds_vacancies_clean,
         ]
         rate_mock.assert_called_once_with(vacancies_lf)
+        rolling_avg_rate_mock.assert_called_once_with(rate_mock.return_value)
         sink_mock.assert_called_once_with(
-            lazy_df=rate_mock.return_value,
+            lazy_df=rolling_avg_rate_mock.return_value,
             output_path=self.CLEANED_DATA_DESTINATION,
         )

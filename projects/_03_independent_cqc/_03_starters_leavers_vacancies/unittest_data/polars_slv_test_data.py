@@ -393,6 +393,36 @@ class CreateSlvRateColumnsTestCase:
 
 
 @dataclass
+class AddRateColumnsForRollingAvgTestCase:
+    id: str
+    input_data: dict[str, Any]
+    expected_starter: list[float | None]
+    expected_turnover: list[float | None]
+    expected_vacancy: list[float | None]
+
+
+def rolling_avg_rows(
+    employees: list[float | None],
+    starter: list[float | None] | None = None,
+    turnover: list[float | None] | None = None,
+    vacancy: list[float | None] | None = None,
+    workplace_ids: list[str] | None = None,
+    import_dates: list[date] | None = None,
+) -> dict[str, Any]:
+    """Builds input rows; rates default to fixed values and one shared workplace."""
+    n = len(employees)
+    return {
+        IndCQC.location_id: ["1-001"] * n,
+        IndCQC.establishment_id: workplace_ids or ["1"] * n,
+        IndCQC.cqc_location_import_date: import_dates or [date(2025, 1, 1)] * n,
+        EmpStatus.estimated_employees: employees,
+        SLVCols.ascwds_starter_rate: starter or [0.5] * n,
+        SLVCols.ascwds_turnover_rate: turnover or [1.5] * n,
+        SLVCols.ascwds_vacancy_rate: vacancy or [0.25] * n,
+    }
+
+
+@dataclass
 class TestCleanUtilsData:
     create_slv_rate_columns_test_cases = [
         CreateSlvRateColumnsTestCase(
@@ -484,5 +514,99 @@ class TestCleanUtilsData:
                 SLVCols.ascwds_starter_rate: [2.0, 0.4],
                 SLVCols.ascwds_vacancy_rate: [0.4, 0.4],
             },
+        ),
+    ]
+
+    add_rate_columns_for_rolling_avg_test_cases = [
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_all_rates_when_workplace_total_is_9_point_9",
+            input_data=rolling_avg_rows([4.95, 4.95]),
+            expected_starter=[None, None],
+            expected_turnover=[None, None],
+            expected_vacancy=[None, None],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="keeps_all_rates_when_workplace_total_is_exactly_10",
+            input_data=rolling_avg_rows([5.0, 5.0]),
+            expected_starter=[0.5, 0.5],
+            expected_turnover=[1.5, 1.5],
+            expected_vacancy=[0.25, 0.25],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_only_the_role_below_1_when_workplace_total_is_met",
+            input_data=rolling_avg_rows([0.9, 9.5]),
+            expected_starter=[None, 0.5],
+            expected_turnover=[None, 1.5],
+            expected_vacancy=[None, 0.25],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="keeps_role_of_exactly_1_when_workplace_total_is_met",
+            input_data=rolling_avg_rows([1.0, 9.0]),
+            expected_starter=[0.5, 0.5],
+            expected_turnover=[1.5, 1.5],
+            expected_vacancy=[0.25, 0.25],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_rates_when_both_minimums_fail",
+            input_data=rolling_avg_rows([0.5, 0.4]),
+            expected_starter=[None, None],
+            expected_turnover=[None, None],
+            expected_vacancy=[None, None],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_row_with_null_employees_and_ignores_it_in_workplace_total",
+            input_data=rolling_avg_rows([None, 10.0]),
+            expected_starter=[None, 0.5],
+            expected_turnover=[None, 1.5],
+            expected_vacancy=[None, 0.25],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="keeps_rates_when_several_small_roles_sum_to_minimum",
+            input_data=rolling_avg_rows([2.5] * 4),
+            expected_starter=[0.5] * 4,
+            expected_turnover=[1.5] * 4,
+            expected_vacancy=[0.25] * 4,
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_rates_when_several_roles_sum_below_minimum",
+            input_data=rolling_avg_rows([2.4] * 4),
+            expected_starter=[None] * 4,
+            expected_turnover=[None] * 4,
+            expected_vacancy=[None] * 4,
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="nulls_roles_below_1_even_when_workplace_total_is_large",
+            input_data=rolling_avg_rows([0.9] * 12),
+            expected_starter=[None] * 12,
+            expected_turnover=[None] * 12,
+            expected_vacancy=[None] * 12,
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="does_not_pool_employees_across_workplaces_or_dates",
+            input_data=rolling_avg_rows(
+                [6.0, 6.0, 6.0, 12.0],
+                workplace_ids=["1", "2", "1", "1"],
+                import_dates=[
+                    date(2025, 1, 1),
+                    date(2025, 1, 1),
+                    date(2025, 2, 1),
+                    date(2025, 3, 1),
+                ],
+            ),
+            expected_starter=[None, None, None, 0.5],
+            expected_turnover=[None, None, None, 1.5],
+            expected_vacancy=[None, None, None, 0.25],
+        ),
+        AddRateColumnsForRollingAvgTestCase(
+            id="copies_each_rate_independently_when_some_rates_are_null",
+            input_data=rolling_avg_rows(
+                [6.0, 6.0],
+                starter=[1.0, None],
+                turnover=[None, 2.0],
+                vacancy=[0.5, 0.5],
+            ),
+            expected_starter=[1.0, None],
+            expected_turnover=[None, 2.0],
+            expected_vacancy=[0.5, 0.5],
         ),
     ]
