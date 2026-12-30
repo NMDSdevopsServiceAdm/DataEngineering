@@ -83,7 +83,7 @@ Each run's assessment workbook is `monthly_tracking_summary_<archive_date>_<run_
 ### Use case
 Choose the one run to publish this month. This is a separate decision from approving, made after at least one run is approved. It can pick any approved run, not necessarily the latest: if the first run of the month is approved and a later rerun is also approved and preferred, select the later one. If you selected the wrong run, select the right one: the selection moves.
 
-Selecting a run also automatically copies it into the long-term archive bucket (see "Promoting a run" below — this step runs on its own, with no extra confirmation), lets you cut the release tag for it (see "Cutting the release tag" below), then lets you start the `Publication-Output` step function for it, which builds the public data (the publication summary behind the Tableau output and the T0, T1 and T2 data-download tables). The tag comes first and does not wait for `Publication-Output` or its reconciliation: it marks the run you chose to publish.
+Selecting a run also automatically copies it into the long-term archive bucket (see "Promoting a run" below — this step runs on its own, with no extra confirmation), lets you cut the release tag for it (see "Cutting the release tag" below), then lets you start the `Publication-Output` step function for it, which builds the public data (the publication summary behind the Tableau output and the T0 to T3 data-download tables). The tag comes first and does not wait for `Publication-Output` or its reconciliation: it marks the run you chose to publish.
 
 Rules:
 - The run must be approved. Approve it first (see "Approving a run") if it is not.

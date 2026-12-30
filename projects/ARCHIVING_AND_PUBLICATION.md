@@ -1,6 +1,6 @@
 # Archiving and publication
 
-**WORK IN PROGRESS**
+**Not yet written:** recovery from diverged archive run numbers, and the `locally_checked` step.
 
 ## Monthly process: automatic and manual steps
 
@@ -10,7 +10,7 @@ Manual steps are marked in **bold**. Run log steps use `scripts/update_run_log.s
 |---|---|---|
 | 1 | Estimates pipeline runs | Automatic: four times a month |
 | 2 | Archive and validate the run | Automatic: end of the estimates pipeline |
-| 3 | `Publication-Assessment`: prepare the run, build assessment data and workbook | Automatic in `main`. **Manual on a branch, or if a second run overlapped it: start it with `{"run_number": N}`** |
+| 3 | `Publication-Assessment`: prepare the run, build assessment data and workbook | Automatic in `main`. **Manual on a branch or after an overlapping run** (see [Publishing a run](#publishing-a-run)) |
 | 4 | **Review the run's assessment workbook** | Manual (analysts) |
 | 5 | **Approve the run** (`approved`) | Manual: `bash scripts/update_run_log.sh` |
 | 6 | **Select the run for publication** (`selected_for_publication`) | Manual: same script, by the 15th |
@@ -64,13 +64,11 @@ Three validation tasks run after the archive (`validate_archive_job_role_estimat
 
 ### Preparation
 The `Publication-Assessment` step function starts automatically when the estimates pipeline succeeds, and prepares the run it has just archived.
-Preparation merges the archived job role estimates and metadata, and filters the data to import dates from April six financial years ago onwards, then each quarter up to the start of the previous financial year, then each month for within the previous and current financial years.
-The prepared data is stored per run, partitioned on archive date and run number, so a run can still be published after later runs have been archived.
-The assessment data is then built from the prepared run. The assessment data is used to decide whether a run is approved for publication. It holds unfiltered filled post estimates as well as estimates filtered to where external data for benchmarking is available.
-It is aggregated into high level groupings by region, service and job role.
-It is partitioned on archive date and run number, so every assessed run is kept. Rebuilding a run replaces that run's partition only.
-The same step fills the assessment workbook from the assessment data and saves `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/`, which the publication crawler excludes.
-Every run gets a workbook, so each candidate can be reviewed before it is approved. Workbooks are removed after about two months.
+1. **Prepare**: merge the archived estimates and metadata, then keep import dates from April six financial years ago onwards: quarterly up to the start of the previous financial year, monthly after that.
+2. **Assess**: build the assessment data from the prepared run. It holds unfiltered estimates and estimates filtered to where external benchmarking data exists, aggregated by region, service and job role. It is used to decide whether to approve the run.
+3. **Workbook**: fill `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` from the assessment data, under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/` (excluded from the publication crawler). Every run gets one, so each candidate can be reviewed.
+
+Prepared and assessment data are partitioned on archive date and run number, so every run is kept, a run can be published after later runs are archived, and rebuilding a run replaces only its own partition. Workbooks are removed after about two months.
 
 ### Assessment of readiness
 We look at the cumulative percentage change in filled posts per month over time, using the run's assessment workbook.
