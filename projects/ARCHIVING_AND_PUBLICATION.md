@@ -48,6 +48,7 @@ The older workplace level estimates are archived separately by `archive_filled_p
 ### Run log
 The run log row records the archive time, the latest import date of each source dataset and the `commit_sha` of the deployed code.
 Every flag (`approved`, `selected_for_publication`, `reconciled`, `locally_checked`, `promoted`) starts `False` and `tag`, `promoted_at` and `reconciled_at` start empty.
+`promoted` and `reconciled` are set automatically; the others are set by hand.
 Later steps set them: see [Assessment of readiness](#assessment-of-readiness) and [Publishing a run](#publishing-a-run).
 
 ### Validation
