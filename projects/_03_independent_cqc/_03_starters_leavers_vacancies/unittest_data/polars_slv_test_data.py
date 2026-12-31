@@ -1015,6 +1015,105 @@ class TestImputeUtilsData:
             ],
         ),
         AddRollingAvgRatesTestCase(
+            id="falls_back_past_a_null_region_key",
+            expected_rows=[
+                (
+                    CARE_WORKER,
+                    "A",
+                    None,
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    None,
+                    None,
+                    None,
+                    0.2,
+                    None,
+                    None,
+                ),
+                (
+                    CARE_WORKER,
+                    "A",
+                    "S",
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    0.2,
+                    None,
+                    None,
+                    0.2,
+                    None,
+                    None,
+                ),
+            ],
+        ),
+        AddRollingAvgRatesTestCase(
+            id="falls_back_past_a_null_service_key",
+            expected_rows=[
+                (
+                    CARE_WORKER,
+                    None,
+                    "N",
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    None,
+                    None,
+                    None,
+                    0.3,
+                    None,
+                    None,
+                ),
+                (
+                    CARE_WORKER,
+                    "B",
+                    "S",
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    0.3,
+                    None,
+                    None,
+                    0.3,
+                    None,
+                    None,
+                ),
+            ],
+        ),
+        AddRollingAvgRatesTestCase(
+            id="leaves_unmapped_label_null_when_it_has_no_data_of_its_own",
+            expected_rows=[
+                (
+                    "Unmapped role",
+                    "A",
+                    "N",
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                ),
+                (
+                    CARE_WORKER,
+                    "A",
+                    "N",
+                    date(2025, 1, 1),
+                    10.0,
+                    None,
+                    0.4,
+                    None,
+                    None,
+                    0.4,
+                    None,
+                    None,
+                ),
+            ],
+        ),
+        AddRollingAvgRatesTestCase(
             id="gives_no_value_when_summed_employees_are_below_one",
             expected_rows=[
                 (
@@ -1032,5 +1131,37 @@ class TestImputeUtilsData:
                     None,
                 ),
             ],
+        ),
+    ]
+
+
+@dataclass
+class TotalRollingAvgInputsTestCase:
+    id: str
+    # (label, service, region, import date, employees, vacancies clean,
+    #  starter rate, turnover rate, vacancy rate)
+    input_rows: list[tuple]
+    # (starter total, starter employees, turnover total, turnover employees,
+    #  vacancy total, vacancy employees)
+    expected_totals: tuple
+
+
+@dataclass
+class TestImputeUtilsTotalsData:
+    total_rolling_avg_inputs_test_cases = [
+        TotalRollingAvgInputsTestCase(
+            id="totals_each_measure_over_only_its_populated_rows",
+            input_rows=[
+                (CARE_WORKER, "A", "N", date(2025, 1, 1), 10.0, 2, 0.5, None, 0.17),
+                (CARE_WORKER, "A", "N", date(2025, 1, 1), 30.0, 8, None, 0.1, None),
+            ],
+            expected_totals=(5.0, 10.0, 3.0, 30.0, 2.0, 10.0),
+        ),
+        TotalRollingAvgInputsTestCase(
+            id="totals_zero_when_no_row_is_populated",
+            input_rows=[
+                (CARE_WORKER, "A", "N", date(2025, 1, 1), 10.0, 2, None, None, None),
+            ],
+            expected_totals=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         ),
     ]
