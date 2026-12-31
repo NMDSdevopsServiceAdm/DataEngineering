@@ -92,8 +92,10 @@ def main(
         )
         if rate == SLVCols.ascwds_vacancy_rate:
             validation = validation.col_vals_expr(
-                expr=pl.col(rate).is_not_null() | (pl.col(imputed_rate) <= 0.9),
-                brief=f"{imputed_rate} is no more than 0.9 where {rate} is null",
+                expr=pl.col(rate).is_not_null()
+                | pl.col(imputed_rate).is_null()
+                | (pl.col(imputed_rate) <= 0.9),
+                brief=f"{imputed_rate} is null or no more than 0.9 where {rate} is null",
             )
 
     validation = validation.interrogate()

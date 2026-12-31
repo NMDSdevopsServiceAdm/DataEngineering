@@ -110,6 +110,6 @@ class TestMain:
             assert f"{imputed_rate} is null or greater than or equal to 0" in briefs
             assert f"{imputed_rate} equals {rate} where {rate} is populated" in briefs
         assert (
-            f"{SLVCols.ascwds_vacancy_rate_imputed} is no more than 0.9 where "
+            f"{SLVCols.ascwds_vacancy_rate_imputed} is null or no more than 0.9 where "
             f"{SLVCols.ascwds_vacancy_rate} is null"
         ) in briefs
