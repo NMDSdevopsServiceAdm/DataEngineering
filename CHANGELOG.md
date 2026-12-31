@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Added a rule to Employment Status cleaning that nulls counts for a single workplace-month with 10 or more staff whose employees share is 50 or more percentage points below its workplace's median.
 - Added rate columns for the rolling average to Starters, Leavers and Vacancies cleaning, null for workplaces under 10 or job roles under 1 estimated employees.
 - Added 12-month rolling starter, turnover and vacancy rates, pooled across workplaces by job role, primary service type and region, to Starters, Leavers and Vacancies imputation.
+- Added short-term imputed starter, turnover and vacancy rates to Starters, Leavers and Vacancies imputation, filling each workplace job role's known rate along the rolling average within 2 years of, or 5 years between, known rates.
 
 
 ### Changed

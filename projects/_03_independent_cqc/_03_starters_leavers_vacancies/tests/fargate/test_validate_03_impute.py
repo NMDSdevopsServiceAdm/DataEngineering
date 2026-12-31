@@ -21,6 +21,12 @@ def source_df() -> pl.DataFrame:
             SLVCols.ascwds_starter_rate_rolling_avg: [0.1],
             SLVCols.ascwds_turnover_rate_rolling_avg: [0.2],
             SLVCols.ascwds_vacancy_rate_rolling_avg: [0.3],
+            SLVCols.ascwds_starter_rate: [0.1],
+            SLVCols.ascwds_turnover_rate: [0.2],
+            SLVCols.ascwds_vacancy_rate: [0.3],
+            SLVCols.ascwds_starter_rate_imputed: [0.1],
+            SLVCols.ascwds_turnover_rate_imputed: [0.2],
+            SLVCols.ascwds_vacancy_rate_imputed: [0.3],
         }
     )
 
@@ -80,3 +86,30 @@ class TestMain:
             "col_vals_between",
             SLVCols.ascwds_vacancy_rate_rolling_avg,
         ) in assertions
+
+    @patch(f"{PATCH_PATH}.vl.write_reports")
+    @patch(f"{PATCH_PATH}.utils.read_parquet")
+    def test_validation_report_checks_each_imputed_rate_column(
+        self,
+        mock_read_parquet: Mock,
+        mock_write_reports: Mock,
+        source_df: pl.DataFrame,
+    ):
+        mock_read_parquet.side_effect = [
+            source_df,
+            source_df.select(IndCqcColumns.location_id),
+        ]
+
+        job.main("bucket", "my/source/", "my/compare/", "my/reports/")
+
+        validation_arg = mock_write_reports.call_args[0][0]
+        report = json.loads(validation_arg.get_json_report())
+        briefs = {item["brief"] for item in report}
+
+        for rate, imputed_rate in job.IMPUTED_RATE_COLUMN_PAIRS:
+            assert f"{imputed_rate} is null or greater than or equal to 0" in briefs
+            assert f"{imputed_rate} equals {rate} where {rate} is populated" in briefs
+        assert (
+            f"{SLVCols.ascwds_vacancy_rate_imputed} is no more than 0.9 where "
+            f"{SLVCols.ascwds_vacancy_rate} is null"
+        ) in briefs

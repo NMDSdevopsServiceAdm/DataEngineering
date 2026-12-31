@@ -15,6 +15,7 @@ def model_interpolation(
     new_column_name: Optional[str] = IndCqc.interpolation_model,
     max_days_between_submissions: Optional[int] = None,
     group_columns: Optional[List[str]] = None,
+    max_interpolation_period: Optional[str] = None,
 ) -> pl.LazyFrame:
     """
     Perform interpolation on a column with null values and adds as a new column
@@ -42,6 +43,9 @@ def model_interpolation(
             attributes can change over time (e.g. `care_home` status), so
             that periods with different attribute values don't get mixed
             into the same interpolation group.
+        max_interpolation_period (Optional[str]): The widest gap between known
+            values to interpolate across, as a Polars offset string (e.g. "5y"),
+            inclusive. Wider gaps are null. Defaults to None (no limit).
 
     Returns:
         pl.LazyFrame: The LazyFrame with the interpolated values in the
@@ -53,7 +57,7 @@ def model_interpolation(
     group_columns = group_columns or [IndCqc.location_id]
 
     lf = calculate_proportion_of_days_between_submissions(
-        lf, column_with_null_values, group_columns
+        lf, column_with_null_values, group_columns, max_interpolation_period
     )
 
     if method == "trend":
@@ -149,11 +153,11 @@ def calculate_proportion_of_days_between_submissions(
     lf: pl.LazyFrame,
     column_with_null_values: str,
     group_columns: Optional[List[str]] = None,
+    max_interpolation_period: Optional[str] = None,
 ) -> pl.LazyFrame:
     """
     Calculates the proportion of days between consecutive non-null values
     based on cqc_location_import_date.
-
 
     Args:
         lf (pl.LazyFrame): The input LazyFrame containing the data.
@@ -161,6 +165,9 @@ def calculate_proportion_of_days_between_submissions(
             null values.
         group_columns (Optional[List[str]]): Columns to partition the
             calculation by. Defaults to `[location_id]` alone when None.
+        max_interpolation_period (Optional[str]): The widest gap between non-null
+            values to calculate for, as a Polars offset string (e.g. "5y"),
+            inclusive. Rows in wider gaps are null. Defaults to None (no limit).
 
     Returns:
         pl.LazyFrame: The LazyFrame with the new columns
@@ -188,6 +195,10 @@ def calculate_proportion_of_days_between_submissions(
     condition = pl.col(IndCqc.cqc_location_import_date).is_between(
         previous_submission_date, next_submission_date, "none"
     )
+    if max_interpolation_period is not None:
+        condition &= next_submission_date <= previous_submission_date.dt.offset_by(
+            max_interpolation_period
+        )
     days_between_values = (
         next_submission_date - previous_submission_date
     ).dt.total_days()

@@ -1,5 +1,6 @@
 import polars as pl
 
+from projects._03_independent_cqc.utils.imputation.imputation import model_imputation
 from utils.column_names.ind_cqc_pipeline_columns import (
     EmploymentStatusColumns as EmpStatus,
 )
@@ -243,5 +244,88 @@ def add_rolling_avg_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
             pl.coalesce(col, level_col).alias(col)
             for col, level_col in zip(rolling_columns, level_columns)
         ).drop(level_columns)
+
+    return lf
+
+
+def add_imputed_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
+    """
+    Adds short-term imputed starter, turnover and vacancy rates.
+
+    Each rate is filled per location, establishment and job role from the workplace's
+    own known rates (`_for_rolling_avg` populated), moved by the change in the
+    measure's rolling average (R):
+        - between two known rates no more than 5 years apart: the last known rate
+          plus the change in R since then, plus the remaining difference to the next
+          known rate spread in proportion to time elapsed
+        - up to 2 years after the last or before the first known rate: that known
+          rate plus the change in R
+        - otherwise null
+
+    A submitted rate is kept as it is. Estimates are floored at 0, and vacancy
+    estimates are capped at 0.9 as they are unbounded as the rate nears 1. R is not
+    used as a fallback, so the columns hold only the workplace's own history.
+
+    Measures are filled one at a time, so only one measure's temporary columns exist
+    at once. The window functions fall back to the in-memory engine.
+
+    Args:
+        lf (pl.LazyFrame): dataset containing each measure's submitted rate,
+            `_for_rolling_avg` rate and `_rolling_avg` rate
+
+    Returns:
+        pl.LazyFrame: dataset with the 3 imputed rate columns added
+    """
+    max_vacancy_estimate = 0.9
+    # (submitted rate, known rate, rolling average, imputed rate, max estimate)
+    measures = [
+        (
+            SLVCols.ascwds_starter_rate,
+            SLVCols.ascwds_starter_rate_for_rolling_avg,
+            SLVCols.ascwds_starter_rate_rolling_avg,
+            SLVCols.ascwds_starter_rate_imputed,
+            None,
+        ),
+        (
+            SLVCols.ascwds_turnover_rate,
+            SLVCols.ascwds_turnover_rate_for_rolling_avg,
+            SLVCols.ascwds_turnover_rate_rolling_avg,
+            SLVCols.ascwds_turnover_rate_imputed,
+            None,
+        ),
+        (
+            SLVCols.ascwds_vacancy_rate,
+            SLVCols.ascwds_vacancy_rate_for_rolling_avg,
+            SLVCols.ascwds_vacancy_rate_rolling_avg,
+            SLVCols.ascwds_vacancy_rate_imputed,
+            max_vacancy_estimate,
+        ),
+    ]
+    workplace_job_role = [
+        IndCQC.location_id,
+        IndCQC.establishment_id,
+        IndCQC.published_job_role_label,
+    ]
+
+    for rate, known_rate, rolling_avg, imputed_rate, max_estimate in measures:
+        lf = model_imputation(
+            lf,
+            known_rate,
+            rolling_avg,
+            TempCols.imputed_estimate,
+            care_home=None,
+            extrapolation_method="nominal",
+            group_columns=workplace_job_role,
+            max_extrapolation_period="2y",
+            max_interpolation_period="5y",
+        )
+        lf = lf.with_columns(
+            pl.coalesce(
+                rate,
+                pl.col(TempCols.imputed_estimate).clip(0, max_estimate),
+            )
+            .cast(pl.Float32)
+            .alias(imputed_rate)
+        ).drop(TempCols.imputed_estimate)
 
     return lf
