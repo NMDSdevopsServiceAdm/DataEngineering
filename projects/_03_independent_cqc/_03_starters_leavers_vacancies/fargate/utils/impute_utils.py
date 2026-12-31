@@ -42,9 +42,14 @@ MEASURE_COLUMNS = [
 ]
 
 
-def create_job_role_group_lookup() -> pl.LazyFrame:
+def create_job_role_group_lookup(label_dtype: pl.DataType) -> pl.LazyFrame:
     """
     Creates a lookup from each published job role label to its job role group.
+
+    The label takes the dataset's dtype (e.g. Categorical), as joins need matching keys.
+
+    Args:
+        label_dtype (pl.DataType): the dtype of the dataset's published job role label
 
     Returns:
         pl.LazyFrame: one row per published job role label, with its temporary job
@@ -69,7 +74,9 @@ def create_job_role_group_lookup() -> pl.LazyFrame:
     }
     return pl.LazyFrame(
         {
-            IndCQC.published_job_role_label: list(job_role_groups),
+            IndCQC.published_job_role_label: pl.Series(
+                list(job_role_groups), dtype=label_dtype
+            ),
             TempCols.job_role_group: list(job_role_groups.values()),
         }
     )
@@ -226,7 +233,7 @@ def add_rolling_avg_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
         [group],
     ]
 
-    job_role_group_lf = create_job_role_group_lookup()
+    job_role_group_lf = create_job_role_group_lookup(lf.collect_schema()[label])
     totals_lf = total_rolling_avg_inputs(lf, [label, service, region]).join(
         job_role_group_lf, on=label, how="left"
     )

@@ -41,7 +41,7 @@ EXPECTED_SCHEMA = {
 
 class TestCreateJobRoleGroupLookup:
     def test_maps_every_published_job_role_to_one_group(self):
-        returned_df = job.create_job_role_group_lookup().collect()
+        returned_df = job.create_job_role_group_lookup(pl.String).collect()
 
         assert returned_df.height == 15
         assert returned_df[IndCQC.published_job_role_label].n_unique() == 15
@@ -49,6 +49,20 @@ class TestCreateJobRoleGroupLookup:
 
 
 class TestAddRollingAvgRates:
+    @pytest.mark.parametrize("label_dtype", [pl.Categorical, pl.String])
+    def test_returns_expected_rates_for_any_label_dtype(self, label_dtype):
+        case = Data.add_rolling_avg_rates_test_cases[0]
+        expected_lf = pl.LazyFrame(
+            case.expected_rows, schema=EXPECTED_SCHEMA, orient="row"
+        ).with_columns(pl.col(IndCQC.published_job_role_label).cast(label_dtype))
+        input_lf = expected_lf.drop(ROLLING_AVG_COLUMNS)
+
+        returned_lf = job.add_rolling_avg_rates(input_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf, expected_lf, check_row_order=False, check_column_order=False
+        )
+
     @pytest.mark.parametrize(
         "case",
         [
