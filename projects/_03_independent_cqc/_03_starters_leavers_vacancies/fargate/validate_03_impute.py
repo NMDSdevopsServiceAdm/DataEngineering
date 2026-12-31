@@ -1,10 +1,14 @@
 import sys
 
 import pointblank as pb
+import polars as pl
 
 from polars_utils import utils
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
+from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.impute_utils import (
+    MAX_VACANCY_ESTIMATE,
+)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
 from utils.column_names.ind_cqc_pipeline_columns import (
     StartersLeaversVacanciesColumns as SLVCols,
@@ -18,6 +22,13 @@ ROLLING_AVG_COLUMNS = [
     SLVCols.ascwds_starter_rate_rolling_avg,
     SLVCols.ascwds_turnover_rate_rolling_avg,
     SLVCols.ascwds_vacancy_rate_rolling_avg,
+]
+
+# (submitted rate, imputed rate)
+IMPUTED_RATE_COLUMN_PAIRS = [
+    (SLVCols.ascwds_starter_rate, SLVCols.ascwds_starter_rate_imputed),
+    (SLVCols.ascwds_turnover_rate, SLVCols.ascwds_turnover_rate_imputed),
+    (SLVCols.ascwds_vacancy_rate, SLVCols.ascwds_vacancy_rate_imputed),
 ]
 
 
@@ -70,6 +81,24 @@ def main(
                 rolling_avg,
                 0,
                 brief=f"{rolling_avg} is greater than or equal to 0",
+            )
+
+    for rate, imputed_rate in IMPUTED_RATE_COLUMN_PAIRS:
+        validation = validation.col_vals_ge(
+            imputed_rate,
+            0,
+            na_pass=True,
+            brief=f"{imputed_rate} is null or greater than or equal to 0",
+        ).col_vals_expr(
+            expr=pl.col(rate).is_null() | pl.col(imputed_rate).eq_missing(pl.col(rate)),
+            brief=f"{imputed_rate} equals {rate} where {rate} is populated",
+        )
+        if rate == SLVCols.ascwds_vacancy_rate:
+            validation = validation.col_vals_expr(
+                expr=pl.col(rate).is_not_null()
+                | pl.col(imputed_rate).is_null()
+                | (pl.col(imputed_rate) <= MAX_VACANCY_ESTIMATE),
+                brief=f"{imputed_rate} is null or no more than {MAX_VACANCY_ESTIMATE} where {rate} is null",
             )
 
     validation = validation.interrogate()

@@ -181,3 +181,38 @@ class TestCalculateInterpolatedValues:
             max_days_between_submissions=case.max_days_between_submissions,
         )
         pl_testing.assert_frame_equal(returned_lf, expected_lf, check_row_order=False)
+
+
+class TestModelInterpolationWithMaxPeriod:
+    @pytest.mark.parametrize(
+        "second_known_date, expected_filled",
+        [
+            pytest.param(date(2025, 1, 1), True, id="gap_exactly_on_limit"),
+            pytest.param(date(2025, 2, 1), False, id="gap_just_over_limit"),
+        ],
+    )
+    def test_limits_interpolation_to_period_between_known_values(
+        self, second_known_date, expected_filled
+    ):
+        input_lf = pl.LazyFrame(
+            {
+                IndCqc.location_id: ["1-001"] * 3,
+                IndCqc.cqc_location_import_date: [
+                    date(2020, 1, 1),
+                    date(2022, 1, 1),
+                    second_known_date,
+                ],
+                IndCqc.ascwds_pir_merged: [1.0, None, 2.0],
+                IndCqc.extrapolation_forwards: [None, 1.0, 1.0],
+            }
+        )
+
+        returned_df = job.model_interpolation(
+            input_lf,
+            IndCqc.ascwds_pir_merged,
+            method="trend",
+            max_interpolation_period="5y",
+        ).collect()
+
+        value = returned_df[IndCqc.interpolation_model][1]
+        assert (value is not None) == expected_filled

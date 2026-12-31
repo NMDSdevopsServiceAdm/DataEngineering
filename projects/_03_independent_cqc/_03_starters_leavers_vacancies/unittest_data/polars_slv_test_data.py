@@ -1165,3 +1165,111 @@ class TestImputeUtilsTotalsData:
             expected_totals=(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         ),
     ]
+
+
+def month(n: int) -> date:
+    """Returns the first of the nth month, where month 1 is January 2020."""
+    return date(2020 + (n - 1) // 12, (n - 1) % 12 + 1, 1)
+
+
+@dataclass
+class AddImputedRatesTestCase:
+    id: str
+    # (month number, submitted rate, known rate, rolling average, expected imputed rate)
+    rows: list[tuple]
+
+
+@dataclass
+class TestImputedRatesData:
+    add_imputed_rates_test_cases = [
+        AddImputedRatesTestCase(
+            id="moves_known_rate_along_rolling_avg",
+            rows=[
+                (1, 0.20, 0.20, 0.30, 0.20),
+                (2, None, None, 0.36, 0.26),
+                (3, None, None, 0.30, 0.20),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="raises_known_zero_rate_by_adding_the_change",
+            rows=[
+                (1, 0.00, 0.00, 0.30, 0.00),
+                (2, None, None, 0.36, 0.06),
+                (3, None, None, 0.30, 0.00),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="floors_estimate_without_carrying_floor_to_next_row",
+            rows=[
+                (1, 0.05, 0.05, 0.30, 0.05),
+                (2, None, None, 0.22, 0.00),
+                (3, None, None, 0.30, 0.05),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="interpolates_between_known_rates_five_years_apart",
+            rows=[
+                (1, 0.20, 0.20, 0.30, 0.20),
+                (31, None, None, 0.30, 0.30),
+                (61, 0.40, 0.40, 0.30, 0.40),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="leaves_gap_just_over_five_years_null",
+            rows=[
+                (1, 0.20, 0.20, 0.30, 0.20),
+                (31, None, None, 0.30, None),
+                (62, 0.40, 0.40, 0.30, 0.40),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="extrapolates_forwards_exactly_two_years",
+            rows=[
+                (1, 0.20, 0.20, 0.30, 0.20),
+                (25, None, None, 0.30, 0.20),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="leaves_row_just_over_two_years_after_last_known_null",
+            rows=[
+                (1, 0.20, 0.20, 0.30, 0.20),
+                (26, None, None, 0.30, None),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="extrapolates_backwards_exactly_two_years",
+            rows=[
+                (6, None, None, 0.30, 0.20),
+                (30, 0.20, 0.20, 0.30, 0.20),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="leaves_row_just_over_two_years_before_first_known_null",
+            rows=[
+                (5, None, None, 0.30, None),
+                (30, 0.20, 0.20, 0.30, 0.20),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="keeps_below_base_submitted_rate_without_carrying_it",
+            rows=[
+                (1, 5.00, None, 0.30, 5.00),
+                (2, None, None, 0.40, None),
+            ],
+        ),
+        AddImputedRatesTestCase(
+            id="stays_null_when_no_rate_is_known",
+            rows=[
+                (1, None, None, 0.30, None),
+                (2, None, None, 0.40, None),
+            ],
+        ),
+    ]
+
+    # vacancy only: (month number, submitted rate, known rate, rolling average,
+    # expected imputed rate)
+    add_imputed_vacancy_rates_cap_rows = [
+        (1, 0.85, 0.85, 0.30, 0.85),
+        (2, None, None, 0.40, 0.90),
+        (3, 0.95, None, 0.40, 0.95),
+    ]

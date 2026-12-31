@@ -9,6 +9,14 @@ from projects._03_independent_cqc._03_starters_leavers_vacancies.unittest_data.p
     TestImputeUtilsData as Data,
 )
 from projects._03_independent_cqc._03_starters_leavers_vacancies.unittest_data.polars_slv_test_data import (
+    CARE_WORKER,
+    SENIOR_CARE_WORKER,
+    month,
+)
+from projects._03_independent_cqc._03_starters_leavers_vacancies.unittest_data.polars_slv_test_data import (
+    TestImputedRatesData as ImputedRatesData,
+)
+from projects._03_independent_cqc._03_starters_leavers_vacancies.unittest_data.polars_slv_test_data import (
     TestImputeUtilsTotalsData as TotalsData,
 )
 from utils.column_names.ind_cqc_pipeline_columns import (
@@ -171,3 +179,111 @@ class TestAddRollingAvgRates:
             check_row_order=False,
             check_column_order=False,
         )
+
+
+IMPUTED_RATE_MEASURES = [
+    (
+        SLVCols.ascwds_starter_rate,
+        SLVCols.ascwds_starter_rate_for_rolling_avg,
+        SLVCols.ascwds_starter_rate_rolling_avg,
+        SLVCols.ascwds_starter_rate_imputed,
+    ),
+    (
+        SLVCols.ascwds_turnover_rate,
+        SLVCols.ascwds_turnover_rate_for_rolling_avg,
+        SLVCols.ascwds_turnover_rate_rolling_avg,
+        SLVCols.ascwds_turnover_rate_imputed,
+    ),
+    (
+        SLVCols.ascwds_vacancy_rate,
+        SLVCols.ascwds_vacancy_rate_for_rolling_avg,
+        SLVCols.ascwds_vacancy_rate_rolling_avg,
+        SLVCols.ascwds_vacancy_rate_imputed,
+    ),
+]
+
+
+def create_imputed_rates_frames(
+    rows: list[tuple], role: str = CARE_WORKER
+) -> tuple[pl.LazyFrame, pl.LazyFrame]:
+    """Returns an input frame and its expected output, with the same rates in every measure."""
+    input_columns = {
+        IndCQC.location_id: pl.String,
+        IndCQC.establishment_id: pl.String,
+        IndCQC.published_job_role_label: pl.String,
+        IndCQC.cqc_location_import_date: pl.Date,
+    }
+    input_data = {
+        IndCQC.location_id: ["1-001"] * len(rows),
+        IndCQC.establishment_id: ["1"] * len(rows),
+        IndCQC.published_job_role_label: [role] * len(rows),
+        IndCQC.cqc_location_import_date: [month(row[0]) for row in rows],
+    }
+    expected_data = {}
+    for rate, known_rate, rolling_avg, imputed_rate in IMPUTED_RATE_MEASURES:
+        for position, column in enumerate(
+            [rate, known_rate, rolling_avg, imputed_rate]
+        ):
+            data = [row[position + 1] for row in rows]
+            if column == imputed_rate:
+                expected_data[column] = data
+            else:
+                input_data[column] = data
+            input_columns[column] = pl.Float32
+
+    input_schema = {
+        col: dtype for col, dtype in input_columns.items() if col in input_data
+    }
+    input_lf = pl.LazyFrame(input_data, schema=input_schema)
+    expected_lf = pl.LazyFrame({**input_data, **expected_data}, schema=input_columns)
+    return input_lf, expected_lf
+
+
+class TestAddImputedRates:
+    @pytest.mark.parametrize(
+        "case",
+        [
+            pytest.param(case, id=case.id)
+            for case in ImputedRatesData.add_imputed_rates_test_cases
+        ],
+    )
+    def test_returns_expected_imputed_rates_for_every_measure(self, case):
+        input_lf, expected_lf = create_imputed_rates_frames(case.rows)
+
+        returned_lf = job.add_imputed_rates(input_lf)
+
+        pl_testing.assert_frame_equal(
+            returned_lf.sort(IndCQC.cqc_location_import_date),
+            expected_lf,
+            check_column_order=False,
+            abs_tol=0.001,
+        )
+
+    def test_caps_estimated_vacancy_rate_but_not_submitted(self):
+        input_lf, expected_lf = create_imputed_rates_frames(
+            ImputedRatesData.add_imputed_vacancy_rates_cap_rows
+        )
+
+        returned_df = (
+            job.add_imputed_rates(input_lf)
+            .sort(IndCQC.cqc_location_import_date)
+            .collect()
+        )
+
+        assert returned_df[SLVCols.ascwds_vacancy_rate_imputed].to_list() == (
+            pytest.approx([0.85, 0.9, 0.95])
+        )
+
+    def test_does_not_fill_one_job_role_from_another(self):
+        known_lf, _ = create_imputed_rates_frames([(1, 0.2, 0.2, 0.3, 0.2)])
+        other_role_lf, _ = create_imputed_rates_frames(
+            [(2, None, None, 0.3, None)], role=SENIOR_CARE_WORKER
+        )
+        input_lf = pl.concat([known_lf, other_role_lf])
+
+        returned_df = job.add_imputed_rates(input_lf).collect()
+
+        other_role_df = returned_df.filter(
+            pl.col(IndCQC.published_job_role_label) == SENIOR_CARE_WORKER
+        )
+        assert other_role_df[SLVCols.ascwds_starter_rate_imputed][0] is None

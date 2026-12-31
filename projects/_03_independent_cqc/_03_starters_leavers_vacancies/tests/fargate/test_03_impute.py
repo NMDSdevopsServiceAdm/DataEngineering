@@ -12,12 +12,14 @@ class TestMain:
     IMPUTED_DATA_DESTINATION = "some/destination"
 
     @patch(f"{PATCH_PATH}.utils.sink_to_parquet")
+    @patch(f"{PATCH_PATH}.add_imputed_rates")
     @patch(f"{PATCH_PATH}.add_rolling_avg_rates")
     @patch(f"{PATCH_PATH}.utils.scan_parquet")
     def test_main_runs(
         self,
         scan_parquet_mock: Mock,
         add_rolling_avg_rates_mock: Mock,
+        add_imputed_rates_mock: Mock,
         sink_to_parquet_mock: Mock,
     ):
         job.main(
@@ -29,7 +31,10 @@ class TestMain:
         add_rolling_avg_rates_mock.assert_called_once_with(
             scan_parquet_mock.return_value
         )
+        add_imputed_rates_mock.assert_called_once_with(
+            add_rolling_avg_rates_mock.return_value
+        )
         sink_to_parquet_mock.assert_called_once_with(
-            lazy_df=add_rolling_avg_rates_mock.return_value,
+            lazy_df=add_imputed_rates_mock.return_value,
             output_path=self.IMPUTED_DATA_DESTINATION,
         )

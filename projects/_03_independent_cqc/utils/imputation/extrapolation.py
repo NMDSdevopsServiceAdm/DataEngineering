@@ -15,6 +15,7 @@ def model_extrapolation(
     model_to_extrapolate_from: str,
     extrapolation_method: str,
     group_columns: Optional[List[str]] = None,
+    max_extrapolation_period: Optional[str] = None,
 ) -> pl.LazyFrame:
     """
     Perform extrapolation on a column with null values using specified models.
@@ -56,6 +57,10 @@ def model_extrapolation(
             attributes can change over time (e.g. `care_home` status), so
             that periods with different attribute values don't get mixed
             into the same extrapolation group.
+        max_extrapolation_period (Optional[str]): The furthest to extrapolate
+            from the last or first known value, as a Polars offset string
+            (e.g. "2y"), inclusive. Limits `extrapolation_model` only;
+            `extrapolation_forwards` is unlimited. Defaults to None (no limit).
 
     Returns:
         pl.LazyFrame: LazyFrame with extrapolated columns added and temporary
@@ -100,6 +105,16 @@ def model_extrapolation(
     except KeyError:
         raise ValueError("Error: method must be either 'ratio' or 'nominal'.")
 
+    is_after_final = pl.col(IMPORT_DATE) > pl.col(TEMP.final_submission_time)
+    is_before_first = pl.col(IMPORT_DATE) < pl.col(TEMP.first_submission_time)
+    if max_extrapolation_period is not None:
+        is_after_final &= pl.col(IMPORT_DATE) <= pl.col(
+            TEMP.final_submission_time
+        ).dt.offset_by(max_extrapolation_period)
+        is_before_first &= pl.col(IMPORT_DATE) >= pl.col(
+            TEMP.first_submission_time
+        ).dt.offset_by(f"-{max_extrapolation_period}")
+
     lf = lf.with_columns(
         [
             # Forward extrapolation (after first known)
@@ -107,9 +122,9 @@ def model_extrapolation(
             .then(forward_expr)
             .alias(IndCqc.extrapolation_forwards),
             # Combined final column
-            pl.when(pl.col(IMPORT_DATE) > pl.col(TEMP.final_submission_time))
+            pl.when(is_after_final)
             .then(forward_expr)
-            .when(pl.col(IMPORT_DATE) < pl.col(TEMP.first_submission_time))
+            .when(is_before_first)
             .then(backward_expr)
             .alias(IndCqc.extrapolation_model),
         ]

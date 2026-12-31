@@ -271,3 +271,61 @@ class TestExtrapolationCalculationExpressions:
         result = lf.select(expr.backward_nominal.alias(self.OUTPUT)).collect()
 
         assert result[self.OUTPUT][0] == -5.0  # 10 - 20 - 5
+
+
+class TestExtrapolationWithMaxPeriod:
+    @pytest.mark.parametrize(
+        "months_from_known, expected_filled",
+        [
+            pytest.param(24, True, id="forwards_exactly_on_limit"),
+            pytest.param(25, False, id="forwards_just_over_limit"),
+            pytest.param(-24, True, id="backwards_exactly_on_limit"),
+            pytest.param(-25, False, id="backwards_just_over_limit"),
+        ],
+    )
+    def test_limits_extrapolation_model_to_period_either_side_of_known_value(
+        self, months_from_known, expected_filled
+    ):
+        known_date = date(2022, 1, 1)
+        row_date = date(2022 + months_from_known // 12, 1 + months_from_known % 12, 1)
+        input_lf = pl.LazyFrame(
+            {
+                IndCQC.location_id: ["1-001", "1-001"],
+                IndCQC.cqc_location_import_date: [known_date, row_date],
+                IndCQC.ascwds_pir_merged: [1.0, None],
+                IndCQC.posts_rolling_average_model: [1.0, 1.0],
+            },
+            schema_overrides={IndCQC.ascwds_pir_merged: pl.Float64},
+        )
+
+        returned_df = job.model_extrapolation(
+            input_lf,
+            IndCQC.ascwds_pir_merged,
+            IndCQC.posts_rolling_average_model,
+            "nominal",
+            max_extrapolation_period="2y",
+        ).collect()
+
+        filled = returned_df.filter(pl.col(IndCQC.ascwds_pir_merged).is_null())
+        assert filled[IndCQC.extrapolation_model].is_not_null().all() == expected_filled
+
+    def test_keeps_extrapolation_forwards_unlimited(self):
+        input_lf = pl.LazyFrame(
+            {
+                IndCQC.location_id: ["1-001", "1-001"],
+                IndCQC.cqc_location_import_date: [date(2020, 1, 1), date(2030, 1, 1)],
+                IndCQC.ascwds_pir_merged: [1.0, None],
+                IndCQC.posts_rolling_average_model: [1.0, 1.0],
+            }
+        )
+
+        returned_df = job.model_extrapolation(
+            input_lf,
+            IndCQC.ascwds_pir_merged,
+            IndCQC.posts_rolling_average_model,
+            "nominal",
+            max_extrapolation_period="2y",
+        ).collect()
+
+        assert returned_df[IndCQC.extrapolation_forwards].to_list() == [None, 1.0]
+        assert returned_df[IndCQC.extrapolation_model].to_list() == [None, None]

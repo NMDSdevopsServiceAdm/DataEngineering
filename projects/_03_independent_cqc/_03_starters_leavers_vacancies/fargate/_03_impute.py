@@ -1,5 +1,6 @@
 from polars_utils import utils
 from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.impute_utils import (
+    add_imputed_rates,
     add_rolling_avg_rates,
 )
 
@@ -9,7 +10,8 @@ def main(
     imputed_data_destination: str,
 ) -> None:
     """
-    Impute values to fill gaps between and around known values.
+    Add rolling average rates, and short-term imputed rates that fill gaps between and
+    around each workplace's known rates.
 
     Args:
         cleaned_data_source (str): path to the cleaned data
@@ -18,6 +20,7 @@ def main(
     lf = utils.scan_parquet(cleaned_data_source)
 
     lf = add_rolling_avg_rates(lf)
+    lf = add_imputed_rates(lf)
 
     utils.sink_to_parquet(
         lazy_df=lf,

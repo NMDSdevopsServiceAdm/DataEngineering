@@ -20,6 +20,8 @@ def model_imputation(
     care_home: Optional[bool],
     extrapolation_method: str,
     group_columns: Optional[List[str]] = None,
+    max_extrapolation_period: Optional[str] = None,
+    max_interpolation_period: Optional[str] = None,
 ) -> pl.LazyFrame:
     """
     Create a new column of imputed values: the known values, with nulls filled by
@@ -29,6 +31,8 @@ def model_imputation(
     `group_columns`, and fill nulls by following the change in
     '<model_column_name>'. The known and filled values are coalesced into
     'imputed_column_name' for the rows selected by `care_home`; other rows are null.
+    Filled values are not floored or capped, and have no time limit unless the
+    optional periods are given.
 
     Args:
         lf (pl.LazyFrame): The input LazyFrame containing the column_with_null_values.
@@ -43,6 +47,12 @@ def model_imputation(
             Must be either 'nominal' or 'ratio'.
         group_columns (Optional[List[str]]): The columns to group by. Defaults
             to `[location_id, care_home]`.
+        max_extrapolation_period (Optional[str]): The furthest to extrapolate from
+            the first or last known value, as a Polars offset string (e.g. "2y").
+            Defaults to None (no limit).
+        max_interpolation_period (Optional[str]): The widest gap between known
+            values to interpolate across, as a Polars offset string (e.g. "5y").
+            Defaults to None (no limit).
 
     Returns:
         pl.LazyFrame: The LazyFrame with the added column imputed_column_name.
@@ -55,12 +65,14 @@ def model_imputation(
         model_column_name,
         extrapolation_method,
         group_columns=group_columns,
+        max_extrapolation_period=max_extrapolation_period,
     )
     lf = model_interpolation(
         lf,
         column_with_null_values,
         method="trend",
         group_columns=group_columns,
+        max_interpolation_period=max_interpolation_period,
     )
 
     imputed_value = pl.coalesce(

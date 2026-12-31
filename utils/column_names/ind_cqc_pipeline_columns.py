@@ -428,6 +428,7 @@ class SLVImputeTempColumns:
     vacancy_total: str = "slv_impute_vacancy_total"
     vacancy_employees_total: str = "slv_impute_vacancy_employees_total"
     level_suffix: str = "_level"
+    imputed_estimate: str = "slv_impute_estimate"
 
 
 @dataclass
@@ -621,6 +622,10 @@ class StartersLeaversVacanciesColumns:
     ascwds_turnover_rate_rolling_avg: str = ascwds_turnover_rate + "_rolling_avg"
     ascwds_starter_rate_rolling_avg: str = ascwds_starter_rate + "_rolling_avg"
     ascwds_vacancy_rate_rolling_avg: str = ascwds_vacancy_rate + "_rolling_avg"
+
+    ascwds_turnover_rate_imputed: str = ascwds_turnover_rate + "_imputed"
+    ascwds_starter_rate_imputed: str = ascwds_starter_rate + "_imputed"
+    ascwds_vacancy_rate_imputed: str = ascwds_vacancy_rate + "_imputed"
 
     estimated_starters: str = "estimated_starters"
     estimated_leavers: str = "estimated_leavers"
