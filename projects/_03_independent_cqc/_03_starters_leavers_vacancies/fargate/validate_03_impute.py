@@ -6,6 +6,9 @@ import polars as pl
 from polars_utils import utils
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
+from projects._03_independent_cqc._03_starters_leavers_vacancies.fargate.utils.impute_utils import (
+    MAX_VACANCY_ESTIMATE,
+)
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
 from utils.column_names.ind_cqc_pipeline_columns import (
     StartersLeaversVacanciesColumns as SLVCols,
@@ -94,8 +97,8 @@ def main(
             validation = validation.col_vals_expr(
                 expr=pl.col(rate).is_not_null()
                 | pl.col(imputed_rate).is_null()
-                | (pl.col(imputed_rate) <= 0.9),
-                brief=f"{imputed_rate} is null or no more than 0.9 where {rate} is null",
+                | (pl.col(imputed_rate) <= MAX_VACANCY_ESTIMATE),
+                brief=f"{imputed_rate} is null or no more than {MAX_VACANCY_ESTIMATE} where {rate} is null",
             )
 
     validation = validation.interrogate()

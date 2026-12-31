@@ -23,6 +23,8 @@ TOTAL_COLUMNS = [
     TempCols.vacancy_employees_total,
 ]
 
+MAX_VACANCY_ESTIMATE = 0.9
+
 
 def create_job_role_group_lookup(label_dtype: pl.DataType) -> pl.LazyFrame:
     """
@@ -276,7 +278,6 @@ def add_imputed_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
     Returns:
         pl.LazyFrame: dataset with the 3 imputed rate columns added
     """
-    max_vacancy_estimate = 0.9
     # (submitted rate, known rate, rolling average, imputed rate, max estimate)
     measures = [
         (
@@ -298,7 +299,7 @@ def add_imputed_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
             SLVCols.ascwds_vacancy_rate_for_rolling_avg,
             SLVCols.ascwds_vacancy_rate_rolling_avg,
             SLVCols.ascwds_vacancy_rate_imputed,
-            max_vacancy_estimate,
+            MAX_VACANCY_ESTIMATE,
         ),
     ]
     workplace_job_role = [
