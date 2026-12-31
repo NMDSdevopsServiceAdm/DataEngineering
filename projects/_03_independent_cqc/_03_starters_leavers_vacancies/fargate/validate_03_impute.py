@@ -6,9 +6,18 @@ from polars_utils import utils
 from polars_utils.validation import actions as vl
 from polars_utils.validation.constants import GLOBAL_ACTIONS, GLOBAL_THRESHOLDS
 from utils.column_names.ind_cqc_pipeline_columns import IndCqcColumns
+from utils.column_names.ind_cqc_pipeline_columns import (
+    StartersLeaversVacanciesColumns as SLVCols,
+)
 
 COMPARE_COLS_TO_IMPORT = [
     IndCqcColumns.location_id,
+]
+
+ROLLING_AVG_COLUMNS = [
+    SLVCols.ascwds_starter_rate_rolling_avg,
+    SLVCols.ascwds_turnover_rate_rolling_avg,
+    SLVCols.ascwds_vacancy_rate_rolling_avg,
 ]
 
 
@@ -45,8 +54,25 @@ def main(
         .row_count_match(
             expected_row_count,
             brief=f"Expects {expected_row_count} rows",
-        ).interrogate()
+        )
     )
+
+    for rolling_avg in ROLLING_AVG_COLUMNS:
+        validation = validation.col_vals_not_null(
+            rolling_avg, brief=f"{rolling_avg} is populated on every row"
+        )
+        if rolling_avg == SLVCols.ascwds_vacancy_rate_rolling_avg:
+            validation = validation.col_vals_between(
+                rolling_avg, 0, 1, brief=f"{rolling_avg} is between 0 and 1"
+            )
+        else:
+            validation = validation.col_vals_ge(
+                rolling_avg,
+                0,
+                brief=f"{rolling_avg} is greater than or equal to 0",
+            )
+
+    validation = validation.interrogate()
     vl.write_reports(validation, bucket_name, reports_path)
 
 
