@@ -1,33 +1,74 @@
 # Archiving and publication
 
-**WORK IN PROGRESS**
+**Not yet written:** recovery from diverged archive run numbers, and the `locally_checked` step.
 
-**THIS IS A TEMPLATE TO BE UPDATED OVER TIME.**
+## Monthly process: automatic and manual steps
+
+Manual steps are marked in **bold**. Run log steps use `scripts/update_run_log.sh`; the detail is in `scripts/update_run_log_runbook.md`.
+
+| # | Step | Trigger |
+|---|---|---|
+| 1 | Estimates pipeline runs | Automatic: four times a month |
+| 2 | Archive and validate the run | Automatic: end of the estimates pipeline |
+| 3 | `Publication-Assessment`: prepare the run, build assessment data and workbook | Automatic in `main`. **Manual on a branch or after an overlapping run** (see [Publishing a run](#publishing-a-run)) |
+| 4 | **Review the run's assessment workbook** | Manual (analysts) |
+| 5 | **Approve the run** (`approved`) | Manual: `bash scripts/update_run_log.sh` |
+| 6 | **Select the run for publication** (`selected_for_publication`) | Manual: same script, by the 15th |
+| 7 | Promote the run to long-term storage | Automatic: part of step 6 |
+| 8 | **Cut the release tag, then merge the `rel-<tag>` CHANGELOG PR** | Manual: the script prompts, the PR merge is by hand |
+| 9 | **Start `Publication-Output` with `{"run_number": N}`** | Manual: the script offers to start it |
+| 10 | Build the output dataset and data download workbook, then reconcile | Automatic: inside `Publication-Output` |
+| 11 | **Publish the output** on the 15th at 09:30 | Manual |
+| 12 | **Mark the run `locally_checked`** | Manual: process not yet written |
+
+Before the first manual step each session: set `$Env:HOME`, run `aws-mfa` and `uv sync` (see the runbook's Prerequisites).
+Before the first run in a new environment: upload `skills_for_care_logo.png` (see [Publishing a run](#publishing-a-run)).
 
 ## Archiving
 
 ### Frequency
-Our pipeline for estimating filled posts by job role runs four times per month.
-The first of which is on or as close as possible to the 1st of each month.
+The job role estimates pipeline runs four times per month, the first on or as close as possible to the 1st.
 Each run calculates estimates across all time.
+Archiving is the final stage of that pipeline (`Ind-CQC-Filled-Post-Estimates` step function), so it needs no manual trigger.
 
-### Holding
-Each of these runs is archived into a holding bucket.
-Each archive is partitioned on run date and a run number. Run number always increases over time.
-A single archive consists of two datasets; job role estimates and metadata.
-We only archive specific columns in each dataset.
+### What is archived
+Each run is archived as three datasets in the datasets bucket (`sfc-<workspace>-datasets`):
+
+| Dataset | Content | Kept |
+|---|---|---|
+| `domain=03_ind_cqc/dataset=01_filled_posts_08_archived_job_role_estimates/` | Job role estimates | About 60 days, unless promoted |
+| `domain=03_ind_cqc/dataset=01_filled_posts_08_archived_job_role_estimates_metadata/` | Metadata used to merge and filter the estimates | About 60 days, unless promoted |
+| `domain=03_ind_cqc/dataset=01_filled_posts_08_archived_job_role_estimates_run_log/` | One row per run, holding its flags | Permanently |
+
+Only the columns listed in `JOB_ROLE_ESTIMATES_ARCHIVE_COLUMNS` and `JOB_ROLE_METADATA_ARCHIVE_COLUMNS` are archived (`archive_job_role_estimates.py`).
+Each dataset is partitioned on `archive_date` (`yyyy-mm-dd`) and `run_number`.
+`run_number` is one counter across all dates: 1 more than the highest run number already archived.
+The older workplace level estimates are archived separately by `archive_filled_posts_estimates.py` and are not part of this process.
+
+### Run log
+The run log row records the archive time, the latest import date of each source dataset and the `commit_sha` of the deployed code.
+Every flag (`approved`, `selected_for_publication`, `reconciled`, `locally_checked`, `promoted`) starts `False` and `tag`, `promoted_at` and `reconciled_at` start empty.
+`promoted` and `reconciled` are set automatically; the others are set by hand.
+Later steps set them: see [Assessment of readiness](#assessment-of-readiness) and [Publishing a run](#publishing-a-run).
+
+### Validation
+Three validation tasks run after the archive (`validate_archive_job_role_estimates.py`), one per dataset. Reports are written to the matching `..._validation` dataset.
+- Estimates and metadata: expected schema, row count equal to the source, unique and non-null keys, and this run's partition present in both.
+- Run log: expected schema, one row for the run, default flags, `commit_sha` set, and the same run number in all three datasets.
+
+### If archiving fails
+- **Run numbers have diverged**: the estimates and metadata archives disagree on the highest run number, so the next archive raises an error. Check the partitions in S3 by hand; the recovery process is not yet written.
+- **A validation task fails**: read its report and fix the cause before approving the run.
 
 ## Publication
 
 ### Preparation
 The `Publication-Assessment` step function starts automatically when the estimates pipeline succeeds, and prepares the run it has just archived.
-Preparation merges the archived job role estimates and metadata, and filters the data to import dates from April six financial years ago onwards, then each quarter up to the start of the previous financial year, then each month for within the previous and current financial years.
-The prepared data is stored per run, partitioned on archive date and run number, so a run can still be published after later runs have been archived.
-The assessment data is then built from the prepared run. The assessment data is used to decide whether a run is approved for publication. It holds unfiltered filled post estimates as well as estimates filtered to where external data for benchmarking is available.
-It is aggregated into high level groupings by region, service and job role.
-It is partitioned on archive date and run number, so every assessed run is kept. Rebuilding a run replaces that run's partition only.
-The same step fills the assessment workbook from the assessment data and saves `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/`, which the publication crawler excludes.
-Every run gets a workbook, so each candidate can be reviewed before it is approved. Workbooks are removed after about two months.
+1. **Prepare**: merge the archived estimates and metadata, then keep import dates from April six financial years ago onwards: quarterly up to the start of the previous financial year, monthly after that.
+2. **Assess**: build the assessment data from the prepared run. It holds unfiltered estimates and estimates filtered to where external benchmarking data exists, aggregated by region, service and job role. It is used to decide whether to approve the run.
+3. **Workbook**: fill `monthly_tracking_summary_<archive_date>_<run_number>.xlsx` from the assessment data, under `dataset=monthly_tracker_filled_posts_02_assessment_workbook/` (excluded from the publication crawler). Every run gets one, so each candidate can be reviewed.
+
+Prepared and assessment data are partitioned on archive date and run number, so every run is kept, a run can be published after later runs are archived, and rebuilding a run replaces only its own partition. Workbooks are removed after about two months.
 
 ### Assessment of readiness
 We look at the cumulative percentage change in filled posts per month over time, using the run's assessment workbook.
