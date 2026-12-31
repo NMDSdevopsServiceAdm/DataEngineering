@@ -22,25 +22,6 @@ TOTAL_COLUMNS = [
     TempCols.vacancy_employees_total,
 ]
 
-# (rolling average column, rate total, employees total)
-MEASURE_COLUMNS = [
-    (
-        SLVCols.ascwds_starter_rate_rolling_avg,
-        TempCols.starter_total,
-        TempCols.starter_employees_total,
-    ),
-    (
-        SLVCols.ascwds_turnover_rate_rolling_avg,
-        TempCols.turnover_total,
-        TempCols.turnover_employees_total,
-    ),
-    (
-        SLVCols.ascwds_vacancy_rate_rolling_avg,
-        TempCols.vacancy_total,
-        TempCols.vacancy_employees_total,
-    ),
-]
-
 
 def create_job_role_group_lookup(label_dtype: pl.DataType) -> pl.LazyFrame:
     """
@@ -206,10 +187,9 @@ def add_rolling_avg_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
         5. job role group
     Levels 4 and 5 cover months before a job role existed.
 
-    Memory: the full data is totalled once, at level 1. Coarser levels are summed
-    from that small table, which is also where the job role group is added. Each level
-    is then joined back and coalesced straight away, so only 3 temporary columns are
-    held at a time.
+    The full data is totalled once, at level 1; coarser levels are summed from that
+    small table. Each level is joined back and coalesced straight away, so only 3
+    temporary columns are held at a time.
 
     Args:
         lf (pl.LazyFrame): dataset containing the rates for the rolling average,
@@ -223,7 +203,11 @@ def add_rolling_avg_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
     service = IndCQC.primary_service_type
     region = IndCQC.current_region
     group = TempCols.job_role_group
-    rolling_columns = [rolling_col for rolling_col, _, _ in MEASURE_COLUMNS]
+    rolling_columns = [
+        SLVCols.ascwds_starter_rate_rolling_avg,
+        SLVCols.ascwds_turnover_rate_rolling_avg,
+        SLVCols.ascwds_vacancy_rate_rolling_avg,
+    ]
     level_columns = [col + TempCols.level_suffix for col in rolling_columns]
     levels = [
         [label, service, region],
