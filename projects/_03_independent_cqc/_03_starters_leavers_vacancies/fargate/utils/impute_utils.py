@@ -266,8 +266,8 @@ def add_imputed_rates(lf: pl.LazyFrame) -> pl.LazyFrame:
     estimates are capped at 0.9 as they are unbounded as the rate nears 1. R is not
     used as a fallback, so the columns hold only the workplace's own history.
 
-    Measures are filled one at a time, so only one measure's temporary columns exist
-    at once. The window functions fall back to the in-memory engine.
+    Temporary columns are dropped after each measure. The window functions fall back
+    to the in-memory engine.
 
     Args:
         lf (pl.LazyFrame): dataset containing each measure's submitted rate,
